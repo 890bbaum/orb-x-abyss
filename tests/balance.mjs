@@ -5,7 +5,7 @@ for(const style of ['stationary','strafe','pulse']){
     const g=new Game(seed)
     let bossAt=0
     for(let tick=0;tick<120*240;tick++){
-      if(g.mode==='upgrade')g.choose(0)
+      while(g.mode==='upgrade')g.choose(0)
       if(g.mode!=='play')break
       if(!bossAt&&g.boss)bossAt=g.t
       if(style==='pulse'&&g.cool===0&&g.waveTime>.95)g.pulse()

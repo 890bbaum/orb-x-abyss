@@ -6,7 +6,7 @@ for(const id in orbs){
   for(let seed=1;seed<=6;seed++){
     const g=new Game(seed,()=>{},id)
     for(let i=0;i<180*120;i++){
-      if(g.mode==='upgrade')g.choose(0)
+      while(g.mode==='upgrade')g.choose(0)
       if(g.mode!=='play')break
       if(g.waveTime>1)g.pulse()
       g.step({x:Math.sign(Math.cos(g.t*1.6))})

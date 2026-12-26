@@ -1,3 +1,4 @@
+import {heroes,relics,available} from './legacy.mjs'
 import {orbs,equipment,partner,recipeFor} from './orbs.mjs'
 import {dt} from './physics.mjs'
 import {Game} from './game.mjs'
@@ -5,7 +6,7 @@ import {upgrades} from './content.mjs'
 import {AudioBus} from './audio.mjs'
 import {Renderer} from './render.mjs'
 import {controls} from './input.mjs'
-import {readSave,saveProfile} from './profile.mjs'
+import {readSave,saveProfile,checkpoint,normalize} from './profile.mjs'
 const $=id=>document.getElementById(id)
 const shapes={
  blade:'M21 3l-1 6-11 10-4-4L16 4zM3 13l8 8M3 21l4-4M15 5l4 4',
@@ -35,6 +36,12 @@ try{storage=localStorage}catch{}
 const prefs=readSave(storage,matchMedia('(prefers-reduced-motion: reduce)').matches)
 const view=new Renderer($('game'),prefs)
 let starter='aether'
+function heroChoice(){return heroes.find(h=>h.id===prefs.hero&&available(h,prefs))||heroes[0]}
+function persist(){
+  const ok=saveProfile(storage,prefs)
+  if(!ok)$('best').textContent='Session only · Best '+prefs.best
+  return ok
+}
 let game,mode='menu',last=0,acc=0,returnTo
 const {input,reset}=controls($('game'),pause,()=>game?.pulse(),pick)
 const touch=matchMedia('(pointer:coarse)').matches
@@ -47,10 +54,50 @@ function resize(){
 addEventListener('resize',resize)
 function event(kind,o,data){view.effect(kind,o,data);bus.play(kind,prefs,data)}
 function home(){
-  game=null;mode='menu';reset()
+  game=null;mode='menu';reset();$('menu').inert=false
   $('menu').hidden=false;$('field').hidden=$('overlay').hidden=true
   document.body.classList.remove('playing')
+  $('hero').title='Choose hero'
+  $('starter').title='Choose starting orb'
+  $('hero').innerHTML=icon(heroChoice().icon)+heroChoice().name
   $('best').textContent='◆  BEST  '+prefs.best.toLocaleString()
+}
+function selectHero(){
+  returnTo=home
+  const grid=heroes.map(h=>{
+    const locked=!available(h,prefs)
+    const lock=h.win?'Defeat the Warden':'Score '+h.unlock+' points'
+    return '<button class="heroCard" data-hero="'+h.id+'" style="--orb:'+h.color+'" '+(locked?'disabled':'')+'>'+icon(h.icon)+'<b>'+h.name+'</b><span>'+h.desc+'</span><small>'+(locked?lock:(prefs.mastery[h.id]||0)+' slain')+'</small></button>'
+  }).join('')
+  show('hero','Choose a hero','The expedition','<div class="heroGrid">'+grid+'</div><button id="back">Back</button>',true)
+  for(const b of document.querySelectorAll('[data-hero]'))b.onclick=()=>{prefs.hero=b.dataset.hero;persist();home()}
+  $('back').onclick=home
+}
+function journal(){
+  returnTo=home
+  const found=relics.filter(r=>prefs.relics.includes(r.id))
+  show('journal','Archive','Run records',
+    '<p>'+prefs.runs+' runs · '+prefs.wins+' Warden kills · '+prefs.kills+' slain<br>Best score '+prefs.best+' · Deepest wave '+prefs.depth+'</p>'+
+    '<small>Fusions · '+prefs.fusions.length+' / 6</small><p>'+(prefs.fusions.join(' · ')||'Fuse a resonant pair at level 4.')+'</p>'+
+    '<small>Relics · '+found.length+' / 6</small><p>'+(found.map(r=>r.name).join(' · ')||'Defeat a golden elite on wave 2.')+'</p>'+
+    '<div class="duo"><button id="export">Export save</button><button id="import">Import save</button></div><input hidden type="file" id="file" accept=".json"><p id="note"></p><button id="back">Back</button>')
+  $('back').onclick=home
+  $('export').onclick=()=>{
+    const a=document.createElement('a')
+    a.download='orb-abyss-save.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(prefs)],{type:'application/json'}))
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+  }
+  $('import').onclick=()=>$('file').click()
+  $('file').onchange=async e=>{
+    const file=e.target.files[0];if(!file)return
+    try{
+      if(file.size>65536)throw Error()
+      const next=normalize(JSON.parse(await file.text()))
+      if(mode!=='journal'||!confirm('Replace local records and settings with this save? Best score '+next.best+'.'))return
+      if(!saveProfile(storage,next))throw Error()
+      Object.assign(prefs,next);journal()
+    }catch{if($('note'))$('note').textContent='Import failed. Check your save file and browser storage.'}
+  }
 }
 function selectOrb(){
   returnTo=home
@@ -66,46 +113,56 @@ function selectOrb(){
   select(current)
   $('ready').onclick=()=>{
     starter=current
-    $('starter').innerHTML=icon(orbs[current].icon)+'Starting orb · '+orbs[current].name
+    $('starter').innerHTML=icon(orbs[current].icon)+orbs[current].name
     home()
   }
 }
 function start(){
   reset();acc=0;view.items=[];view.stop=0;view.shake=0
-  game=new Game(crypto.getRandomValues(new Uint32Array(1))[0],event,starter)
+  game=new Game(crypto.getRandomValues(new Uint32Array(1))[0],event,starter,heroChoice().id)
+  game.lockedAtStart=heroes.filter(h=>!available(h,prefs))
+  prefs.runs++;persist()
   document.body.classList.add('playing')
   $('menu').hidden=true;$('field').hidden=false
   resume();resize()
 }
 function resume(){
-  mode=game.mode='play';$('overlay').hidden=true;reset();hud(true)
+  $('field').inert=false;mode=game.mode='play';$('overlay').hidden=true;reset();hud(true)
 }
 function show(next,label,title,html,wide=false){
   mode=next;reset();$('overlay').hidden=false
   $('panel').className=wide?'draft':''
   $('panel').innerHTML='<small>'+label+'</small><h2>'+title+'</h2>'+html
   $('panel').scrollTop=0
+  $('field').inert=true;$('menu').inert=true
+}
+function track(){
+  checkpoint(prefs,game);return persist()
 }
 function pick(i){
   if(mode!=='upgrade'||!game.choices[i])return
-  game.choose(i)
+  game.choose(i);track()
   if(game.mode==='upgrade')draft()
   else resume()
 }
 function draft(){
   const cards=game.choices.map((u,i)=>'<button class="card" style="--orb:'+(u.color||'var(--mint)')+'" data-pick="'+i+'">'+icon(u.icon)+'<small>0'+(i+1)+' · '+(u.label||('Rank '+((game.build[u.id]||0)+1)))+'</small><b>'+u.name+'</b><span>'+u.describe(game)+'</span></button>').join('')
-  show('upgrade','Level '+game.level+'  ◆  Wave '+game.wave,game.loadout.length===1?'Choose a second orb':'Choose a power','<div class="cards">'+cards+'</div><p class="summary">Choose one to continue. '+(touch?'':'Keys 1 – 3')+'</p>',true)
+  show('upgrade','Level '+game.level+'  ◆  Wave '+game.wave,game.treasure?'Claim a relic':game.loadout.length===1?'Choose a second orb':'Choose a power','<div class="cards">'+cards+'</div><p class="summary">Choose one to continue. '+(touch?'':'Keys 1 – 3')+'</p>',true)
   document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pick(+b.dataset.pick))
 }
 function summary(){
-  return '<p>'+equipment(game)+'<br>Wave '+game.wave+' &nbsp; · &nbsp; Level '+game.level+' &nbsp; · &nbsp; '+game.kills+' slain<br>Score '+game.score+' &nbsp; · &nbsp; Best '+prefs.best+'</p>'
+  const loot=relics.filter(r=>game.relics.includes(r.id)).map(r=>r.name)
+  return '<p>'+game.hero.name+' · '+equipment(game)+'<br>Wave '+game.wave+' &nbsp; · &nbsp; Level '+game.level+' &nbsp; · &nbsp; '+game.kills+' slain<br>Score '+game.score+' &nbsp; · &nbsp; Best '+prefs.best+(loot.length?'<br>'+loot.join(' · '):'')+'</p>'
 }
 function results(){
   const win=game.mode==='won'
-  prefs.best=Math.max(prefs.best,game.score)
+  const before=game.lockedAtStart
   if(win)prefs.wins++
-  const saved=saveProfile(storage,prefs)
+  const saved=track()
+  const unlocked=before.filter(h=>available(h,prefs)).map(h=>h.name)
+  game.lockedAtStart=before.filter(h=>!available(h,prefs))
   show(game.mode,'Eclipse Court',win?'Warden defeated':'The abyss prevailed',summary()+
+    (unlocked.length?'<p>Unlocked '+unlocked.join(' and ')+'</p>':'')+
     (!saved?'<p>Local storage unavailable. Record kept for this session.</p>':'')+
     '<div class="stack">'+(win?'<button id="deeper" class="primary">Descend deeper</button>':'')+
     '<button id="again" class="'+(win?'':'primary')+'">New run</button><button id="home">Main menu</button></div>')
@@ -113,14 +170,14 @@ function results(){
   if(win)$('deeper').onclick=()=>{game.nextWave();if(game.mode==='upgrade')draft();else resume()}
 }
 function paused(){
-  game.mode='paused'
+  track();game.mode='paused'
   show('paused','Eclipse Court','Paused',summary()+'<div class="stack"><button id="resume" class="primary">Resume</button><button id="options">Settings</button><button id="restart">Restart run</button><button id="home">Main menu</button></div>')
   $('resume').onclick=resume;$('restart').onclick=start;$('home').onclick=home;$('options').onclick=settings
 }
 function pause(){
   if(mode==='play')paused()
   else if(mode==='paused')resume()
-  else if(mode==='settings'||mode==='help'||mode==='orb')returnTo()
+  else if(mode==='settings'||mode==='help'||mode==='orb'||mode==='hero'||mode==='journal')returnTo()
 }
 function settings(){
   returnTo=game?paused:home
@@ -140,17 +197,18 @@ function guide(){
 function set(id,value){if($(id).textContent!==value)$(id).textContent=value}
 function hud(force=false){
   const g=game,p=g.p
-  set('equipped',equipment(g))
+  set('equipped',equipment(g)+(g.relics.length?' · '+g.relics.length+' relic'+(g.relics.length===1?'':'s'):''))
   set('hp',p.hp+' / '+p.max+' HP');set('level','LV '+g.level+' · '+g.xp+'/'+g.need)
   set('score',g.score+' pts');set('wave','Wave '+g.wave)
   $('life').style.width=p.hp/p.max*100+'%';$('xp').style.width=Math.min(100,g.xp/g.need*100)+'%'
   const label=g.cool>0?'Pulse · '+Math.ceil(g.cool)+'s':'Rift Pulse'
   if($('pulse').lastElementChild.textContent!==label)$('pulse').lastElementChild.textContent=label
-  $('pulse').disabled=g.cool>0
+  if($('pulse').disabled!==(g.cool>0))$('pulse').disabled=g.cool>0
   if(force||$('steps').dataset.stage!==String(g.stage)){
     $('steps').dataset.stage=g.stage
     $('steps').innerHTML=Array.from({length:5},(_,i)=>'<i class="'+(i<g.stage?'on':'')+'"></i>').join('')
-    $('stats').innerHTML=g.multi+' × '+equipment(g)+'<br>'+g.power+' DMG &nbsp; · &nbsp; '+g.crit+'% CRIT<br>'+g.bounce+' bounces &nbsp; · &nbsp; '+g.rate.toFixed(2)+'s'
+    $('keepsakes').innerHTML=relics.filter(r=>g.relics.includes(r.id)).map(r=>'<div title="'+r.desc+'">'+r.name+'</div>').join('')
+    $('stats').innerHTML=g.hero.name+'<br>'+g.multi+' × '+equipment(g)+'<br>'+g.power+' DMG &nbsp; · &nbsp; '+g.crit+'% CRIT<br>'+g.bounce+' bounces &nbsp; · &nbsp; '+g.rate.toFixed(2)+'s'
     $('build').innerHTML=Object.entries(g.build).map(([id,n])=>{
       const u=upgrades.find(a=>a.id===id)
       return '<span title="'+u.name+' · Rank '+n+'">'+icon(u.icon)+n+'</span>'
@@ -172,11 +230,12 @@ function frame(ms){
   }
   requestAnimationFrame(frame)
 }
-$('starter').onclick=selectOrb;$('start').onclick=start;$('guide').onclick=guide;$('settings').onclick=settings
+$('hero').onclick=selectHero;$('journal').onclick=journal;$('starter').onclick=selectOrb;$('start').onclick=start;$('guide').onclick=guide;$('settings').onclick=settings
 $('pause').onclick=pause;$('pulse').onclick=()=>game?.pulse()
 addEventListener('pointerdown',()=>bus.unlock(),{once:true})
 addEventListener('keydown',()=>bus.unlock(),{once:true})
 document.addEventListener('click',e=>{if(e.target.closest('button'))bus.play('ui',prefs)},true)
 addEventListener('blur',()=>{reset();if(mode==='play')paused()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')paused()})
+addEventListener('pagehide',()=>{if(game)track()})
 home();requestAnimationFrame(frame)

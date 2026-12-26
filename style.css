@@ -121,3 +121,29 @@ input[type=checkbox]{width:19px;height:19px}
 }
 @media(max-height:650px){.rule{margin-bottom:2vh}nav{gap:6px}nav button{min-height:41px}}
 @media(max-height:380px) and (orientation:landscape){footer{display:none}}
+.duo,.heroGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.duo button{gap:7px;padding:0 6px;font-size:15px;letter-spacing:0}
+.heroGrid{margin-bottom:14px}
+.heroCard{padding:16px;flex-direction:column;gap:6px;min-height:145px}
+.heroCard span{font:13px/1.4 system-ui;color:var(--dim);letter-spacing:0}
+.heroCard svg{color:var(--orb);width:28px;height:28px}
+.heroCard:disabled{opacity:.57;cursor:default}
+.heroCard small{font-size:10px}
+#keepsakes{color:var(--gold);font-size:13px;margin-top:12px}
+@media(max-width:540px){
+ .heroGrid{grid-template-columns:1fr}
+ .heroCard{min-height:0;display:grid;grid-template-columns:26px 1fr;padding:12px;text-align:left}
+ .heroCard svg{grid-row:1/4;width:24px}
+ .heroCard span,.heroCard small{grid-column:2}
+}
+@media(max-height:700px){.rule{margin:0 0 2vh}nav{gap:6px}nav button{min-height:39px}}
+@media(max-height:400px) and (orientation:landscape){nav button,nav button.primary{min-height:34px}}
+.side{max-height:96dvh;overflow-y:auto;scrollbar-width:thin}
+#build{grid-template-columns:repeat(5,1fr)}
+#build span{height:30px}
+#build svg{width:17px}
+@media(min-width:901px) and (min-aspect-ratio:6/5) and (min-height:581px){
+ #right{align-content:safe center;padding:8px 4px;gap:12px}
+ #right #tips{font-size:11px}
+}
+@media(max-width:900px),(max-aspect-ratio:6/5),(max-height:580px){.side{overflow:visible}}

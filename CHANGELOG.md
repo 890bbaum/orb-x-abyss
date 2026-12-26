@@ -1,5 +1,10 @@
 # Version history
 
+## 0.3.0 • Expedition
+- Added four playable heroes, two permanent unlocks, two elite fights per descent and six relics.
+- Added a discovery archive, hero kill counts, results summaries, JSON import/export and v2 migration.
+- Cached scaled and tinted sprites. Added five regression cases and a four-hero endurance runner.
+
 ## 0.2.0 • Orb expansion
 - Choose from 12 starters, acquire a second orb and combine six resonant pairs.
 - Added burn, stacking poison, roots, gravity, orbiting stars, rifts, echoes, returning thorns and healing.

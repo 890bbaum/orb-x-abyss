@@ -8,7 +8,7 @@ const atlas=new Image()
 atlas.src='assets/cast.webp'
 const aqua='#66ffea',gold='#ffd77d',red='#ff5777'
 export class Renderer{
-  items=[]; shake=0;stop=0
+  items=[]; shake=0;stop=0;cache=new Map()
   constructor(canvas,settings){
     this.canvas=canvas;this.c=canvas.getContext('2d');this.settings=settings
     this.resize()
@@ -59,7 +59,8 @@ export class Renderer{
     const c=this.c,[sx,sy,w,h,size]=frames[type]||[0,0,1,1,40],height=size*h/w
     const bob=Math.sin(t*(type==='bat'?10:4)+sx)*3
     c.fillStyle='#0304159c';c.beginPath();c.ellipse(x,y+height*.44,size*.36,6,0,0,Math.PI*2);c.fill()
-    if(hurt&&this.settings.fx)c.filter='brightness(1.75)'
+    const tint=type==='hero'&&this.hue?'hue-rotate('+this.hue+'deg)':'none'
+    const filter=hurt&&this.settings.fx?'brightness(1.75)':tint
     if(type==='cantor'||type==='hive'){
       c.save();c.translate(x,y+bob);c.scale(2,2)
       const cantor=type==='cantor'
@@ -78,8 +79,19 @@ export class Renderer{
         c.fillStyle=palette[key];c.fillRect((i-7)*1.5,(j-pixels.length/2)*1.4,1.55,1.5)
       }
       c.restore()
-    }else if(atlas.naturalWidth)c.drawImage(atlas,sx/2,sy/2,w/2,h/2,Math.round(x-size/2),Math.round(y-height/2+bob),size,height)
-    c.filter='none'
+    }else if(atlas.naturalWidth){
+      const key=type+filter
+      let sprite=this.cache.get(key)
+      if(!sprite){
+        sprite=this.canvas.ownerDocument?.createElement('canvas')||new this.canvas.constructor(size*2,Math.ceil(height*2))
+        sprite.width=size*2;sprite.height=Math.ceil(height*2)
+        const paint=sprite.getContext('2d')
+        paint.imageSmoothingQuality='high';paint.filter=filter
+        paint.drawImage(atlas,sx/2,sy/2,w/2,h/2,0,0,sprite.width,sprite.height)
+        this.cache.set(key,sprite)
+      }
+      c.drawImage(sprite,Math.round(x-size/2),Math.round(y-height/2+bob),size,height)
+    }
   }
   draw(g,input,delta){
     const c=this.c,p=g.p,t=g.t
@@ -111,6 +123,11 @@ export class Renderer{
     }
     for(const e of g.foes){
       const {x,y,r,type}=e
+      if(e.elite){
+        this.ring(x,y,32,gold,2)
+        if(e.volleyTime<.65)this.line(x,y,p.x,p.y,red,2)
+        c.fillStyle=gold;c.font='bold 11px sans-serif';c.fillText('ELITE',x,y-38)
+      }
       if(e.ice>0)this.ring(x,y,r+4,'#65d6ff',2)
       if(type==='warden'||type==='archer'){
         if(e.timer<.65||e.echo>0){
@@ -130,6 +147,11 @@ export class Renderer{
     }
     if(p.inv>0)this.ring(p.x,p.y,31,'#ffecb3bb')
     c.save();c.translate(p.x,p.y+23);c.scale(1,.32);this.ring(0,0,28,aqua);c.restore()
+    this.hue={warden:0,duelist:228,weaver:282,oracle:149}[g.hero.id]
+    if(g.shield>0)this.ring(p.x,p.y,34,'#fce191',3)
+    if(g.charge>0){
+      c.strokeStyle='#ffcb6e';c.lineWidth=3;c.beginPath();c.arc(p.x,p.y,33,-Math.PI/2,Math.PI*2*g.charge/320-Math.PI/2);c.stroke()
+    }
     this.sprite('hero',p.x-3,p.y,t,false)
     this.dot(p.x,p.y,3,'#ecffff')
     for(const s of g.shots){

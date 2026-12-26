@@ -110,6 +110,54 @@ function deal(g){
   return hand
 }
 
+// legacy
+const heroes=[
+  {id:'warden',name:'Vanguard',icon:'blade',color:'#f38b74',unlock:0,
+    desc:'100 HP. Rift Pulse blocks the next hit within 1.2 seconds.'},
+  {id:'duelist',name:'Duelist',icon:'arrow',color:'#a7c7ff',unlock:0,
+    desc:'80 HP. Moving 320 units charges a triple-damage volley. Move 15% faster.'},
+  {id:'weaver',name:'Riftweaver',icon:'wave',color:'#d9a2ff',unlock:250,
+    desc:'90 HP. Every 10 direct hits recharge Pulse by 1 second. Pulse launches two more orbs.'},
+  {id:'oracle',name:'Oracle',icon:'eye',color:'#a9ffd0',unlock:0,win:true,
+    desc:'75 HP. Every fourth volley predicts a critical strike and fires an extra orb.'}
+]
+function available(hero,profile){
+  return profile.best>=hero.unlock&&(!hero.win||profile.wins>0)
+}
+function specialize(g,id){
+  g.hero=heroes.find(h=>h.id===id)||heroes[0]
+  if(id==='duelist'){g.p.hp=g.p.max=80;g.move*=1.15}
+  if(id==='weaver'){g.p.hp=g.p.max=90;g.extra+=2}
+  if(id==='oracle')g.p.hp=g.p.max=75
+}
+const relics=[
+  {id:'compass',name:'Broken Compass',icon:'bank',desc:'After the first wall bounce each orb turns toward the nearest foe.'},
+  {id:'chalice',name:'Blood Chalice',icon:'heart',desc:'Every eighth kill restores 5 HP. Defeating a Warden restores 15 HP.'},
+  {id:'prism',name:'Cut Prism',icon:'star',desc:'Every third volley launches two more orbs.'},
+  {id:'crown',name:'Fallen Crown',icon:'sun',desc:'Direct hits deal 60% more damage to elite enemies and the Warden.'},
+  {id:'locket',name:'Moon Locket',icon:'orb',desc:'Gain a shield against the first hit of every new wave.'},
+  {id:'coil',name:'Storm Coil',icon:'bolt',desc:'A critical hit arcs 65% of its damage to a second enemy within 190 units.'}
+]
+function offerRelic(g){
+  const pool=relics.filter(r=>!g.relics.includes(r.id))
+  if(!pool.length)return false
+  g.choices=[]
+  while(g.choices.length<3&&pool.length){
+    const [r]=pool.splice(Math.floor(g.rand()*pool.length),1)
+    g.choices.push({...r,label:'Relic',color:'#ffd886',describe:()=>r.desc,apply:()=>{
+      g.relics.push(r.id);g.treasure=false;g.emit('fusion',g.p)
+    }})
+  }
+  g.mode='upgrade'
+  return true
+}
+function empowerElite(g){
+  if(g.stage!==2&&g.stage!==4)return
+  const e=g.foes.find(f=>f.type==='guard')
+  if(!e)return
+  e.elite=true;e.hp=e.max*=2.6;e.volleyTime=2.3
+}
+
 // orbs
 
 
@@ -169,9 +217,15 @@ function orbChoices(g,hand){
 }
 function launch(g,a){
   const type=g.loadout[g.volley++%g.loadout.length]
-  for(let i=0;i<g.multi;i++){
-    const angle=a+(i-(g.multi-1)/2)*.115
-    g.orb(g.p,angle,1,false,type)
+  const prophecy=g.hero.id==='oracle'&&g.volley%4===0
+  const extra=g.relics.includes('prism')&&g.volley%3===0?2:0
+  const count=g.multi+Number(prophecy)+extra
+  const charged=g.charge>=320
+  if(charged)g.charge=0
+  for(let i=0;i<count;i++){
+    const angle=a+(i-(count-1)/2)*.115
+    const orb=g.orb(g.p,angle,charged?3:1,false,type)
+    if(orb)orb.guaranteed=prophecy
     if(type==='echo'||g.fusion?.a==='echo')g.echoes.push({time:.28,x:g.p.x,y:g.p.y,angle,type})
   }
   g.emit('cast',g.p,orbs[type].hz)
@@ -275,6 +329,7 @@ function elements(g){
 
 
 
+
 function spawn(g,type,x,y){
   const base=enemies[type],hp=Math.round(base.hp*(1+.12*(g.stage-1))*1.65**g.depth)
   const e={...base,type,x,y,hp,max:hp,origin:x,age:0,hit:0,ice:0,phase:1,
@@ -304,6 +359,7 @@ function formation(g){
     if(g.stage===4&&row===1&&i===5)type='hive'
     spawn(g,type,36+i*gap,78+row*68+offset)
   }
+  empowerElite(g)
   g.emit('wave',g.p)
 }
 function shoot(g,e,count,spread,speed){
@@ -354,6 +410,7 @@ function stepEnemies(g){
     e.age+=dt;e.timer-=dt;e.hit-=dt;e.ice-=dt
     if(e.type==='warden'){warden(g,e);continue}
     if(e.root>0){e.root-=dt;continue}
+    if(e.elite&&(e.volleyTime-=dt)<=0){shoot(g,e,3,.32,218);e.volleyTime=3.1}
     if(e.type==='cantor'&&e.timer<=0){
       const ally=g.foes.find(f=>f!==e&&!f.dead&&f.hp<f.max&&distance(f,e)<230)
       if(ally){ally.hp=Math.min(ally.max,ally.hp+22);g.emit('mend',e,ally)}
@@ -397,7 +454,9 @@ function stepEnemies(g){
 
 
 
+
 class Game{
+  relics=[];charge=0;shield=0;treasure=false
   move=265;grace=.8;boost=1.5
   p={x:280,y:612,hp:100,max:100,inv:0,r:13}
   mode='play';t=0;wave=1;kills=0;score=0;level=1;xp=0;need=12
@@ -405,7 +464,8 @@ class Game{
   crit=10;pull=120;bonus=0;period=7;cool=0;extra=0;cast=0;hits=0
   build={};foes=[];shots=[];pool=[];bolts=[];fissures=[];gems=[];grid=new Grid()
   loadout=['aether'];volley=0;rifts=[];echoes=[];healed=0;petals=0
-  constructor(seed,emit=()=>{},starter='aether'){
+  constructor(seed,emit=()=>{},starter='aether',hero='warden'){
+    specialize(this,hero)
     this.loadout=[starter]
     this.seed=seed;this.rand=random(seed);this.emit=emit
     formation(this)
@@ -423,7 +483,7 @@ class Game{
     const s=this.pool.pop()||{trail:[]},r=7*this.size*(shard?.65:1)
     s.trail.length=0
     const fusion=shard?null:this.fusion
-    Object.assign(s,{type,fusion,returnAt:0,sprouted:false,thorn:false,angle:0,starWait:0,
+    Object.assign(s,{type,fusion,guaranteed:false,returnAt:0,sprouted:false,thorn:false,angle:0,starWait:0,
       stars:!shard&&(type==='star'||fusion?.a==='star')})
     Object.assign(s,{x:clamp(o.x,r,W-r),y:clamp(o.y,r,H-r),r,vx:650*Math.cos(a),vy:650*Math.sin(a),
       life:shard?1.25:3.6,scale,shard,left:shard?2:this.bounce,pierce:this.pierce+(!shard&&(type==="blade"||fusion?.b==="blade")?2:0),skip:null,walls:0})
@@ -433,6 +493,7 @@ class Game{
   pulse(){
     if(this.mode!=='play'||this.cool>0)return
     this.cool=this.period
+    if(this.hero.id==='warden')this.shield=Math.max(this.shield,1.2)
     this.bolts.length=0
     for(const s of this.shots){
       const e=this.nearest(s)
@@ -448,6 +509,7 @@ class Game{
   }
   hurt(n){
     if(this.p.inv>0)return
+    if(this.shield>0){this.shield=0;this.p.inv=.6;this.emit('heal',this.p);return}
     this.p.hp=Math.max(0,this.p.hp-n)
     this.p.inv=this.grace
     this.emit('hurt',this.p,n)
@@ -461,16 +523,35 @@ class Game{
     if(e.hp>0)return
     e.dead=true
     this.kills++;this.score+=e===this.boss?150:10
+    if(e.elite)this.treasure=true
+    if(this.relics.includes('chalice')){
+      const heal=e===this.boss?15:(this.kills%8===0?5:0)
+      if(heal){this.p.hp=Math.min(this.p.max,this.p.hp+heal);this.emit('heal',this.p)}
+    }
     this.gems.push({x:e.x,y:e.y,age:0,value:e===this.boss?30:3+this.bonus})
     this.emit('kill',e)
   }
   impact=(s,e)=>{
-    if(!e){this.emit('wall',s);return}
-    const crit=this.rand()*100<this.crit
+    if(!e){
+      if(s.walls===1&&this.relics.includes('compass')){
+        const f=this.nearest(s)
+        if(f){
+          const a=Math.atan2(f.y-s.y,f.x-s.x)
+          s.vx=650*Math.cos(a);s.vy=650*Math.sin(a)
+        }
+      }
+      this.emit('wall',s);return
+    }
+    const crit=s.guaranteed||this.rand()*100<this.crit
     const bank=this.bank+(!s.shard&&(s.type==='aether'||s.fusion?.a==='aether')?.28:0)
     const blade=!s.shard&&(s.type==='blade'||s.fusion?.b==='blade')&&['guard','warden'].includes(e.type)
-    const n=this.power*s.scale*(blade?1.4:1)*(1+s.walls*bank)*(crit?2:1)*(e.ice>0?1.25:1)
+    const crown=(e.elite||e===this.boss)&&this.relics.includes('crown')
+    const n=this.power*s.scale*(crown?1.6:1)*(blade?1.4:1)*(1+s.walls*bank)*(crit?2:1)*(e.ice>0?1.25:1)
     this.damage(e,n,crit)
+    if(crit&&this.relics.includes('coil')){
+      const f=this.foes.find(f=>f!==e&&!f.dead&&distance(f,e)<190)
+      if(f){this.damage(f,n*.65);this.emit('arc',e,f)}
+    }
     orbImpact(this,s,e,n)
     if(this.frost)e.ice=2
     if(e!==this.boss)e.y=Math.max(e.r,e.y-3)
@@ -485,12 +566,17 @@ class Game{
         if(!--count)break
       }
     }
+    if(this.hero.id==='weaver'&&(this.hits+1)%10===0)this.cool=Math.max(0,this.cool-1)
     if(++this.hits%6===0&&this.nova){
       this.emit('nova',e)
       for(const f of this.foes)if(!f.dead&&distance(f,e)<105)this.damage(f,n*.8)
     }
   }
   levelCheck(){
+    if(this.treasure){
+      if(offerRelic(this))return
+      this.treasure=false
+    }
     if(this.xp<this.need)return
     this.xp-=this.need;this.need+=7;this.level++
     this.choices=orbChoices(this,deal(this))
@@ -505,6 +591,7 @@ class Game{
     this.mode='play';this.levelCheck()
   }
   nextWave(){
+    this.shield=this.relics.includes('locket')?Infinity:0
     this.rifts.length=0;this.echoes.length=0;this.healed=0;this.wave++;this.mode='play';this.boss=null
     this.p.hp=Math.min(this.p.max,this.p.hp+8)
     this.p.inv=1;this.cast=0;this.cool=0
@@ -516,11 +603,13 @@ class Game{
     if(this.mode!=='play')return
     this.t+=dt;this.waveTime+=dt;this.banner-=dt;this.cool=Math.max(0,this.cool-dt)
     const p=this.p
-    p.inv-=dt
+    p.inv-=dt;this.shield=Math.max(0,this.shield-dt)
+    const px=p.x,py=p.y
     let x=input.x||0,y=input.y||0
     if(input.drag){x=clamp(input.drag.x,22,W-22)-p.x;y=clamp(input.drag.y,355,H-26)-p.y}
     const speed=Math.min(input.drag?1:Infinity,this.move*dt/(Math.hypot(x,y)||1))
     p.x=clamp(p.x+x*speed,22,W-22);p.y=clamp(p.y+y*speed,355,H-26)
+    if(this.hero.id==='duelist')this.charge=Math.min(320,this.charge+Math.hypot(p.x-px,p.y-py))
     elements(this)
     stepEnemies(this)
     if(this.mode==='dead')return
@@ -560,32 +649,51 @@ class Game{
 }
 
 // profile
-const key='orbabyss-v1'
+
+
+const key='orbabyss-v2'
+function validInt(x){return Number.isSafeInteger(x)&&x>=0}
+function normalize(data,reduce=false){
+  if(![1,2].includes(data?.version)||!validInt(data.best))throw Error('Invalid save')
+  const base={version:2,best:data.best,wins:0,sfx:50,ui:50,shake:!reduce,fx:!reduce,numbers:true,
+    runs:0,kills:0,depth:0,hero:'warden',relics:[],fusions:[],mastery:{}}
+  for(const k of ['sfx','ui'])if(Number.isFinite(data[k]))base[k]=Math.max(0,Math.min(100,data[k]))
+  for(const k of ['shake','fx','numbers'])if(typeof data[k]==='boolean')base[k]=data[k]
+  for(const k of ['wins','runs','kills','depth'])if(validInt(data[k]))base[k]=data[k]
+  if(heroes.some(h=>h.id===data.hero))base.hero=data.hero
+  for(const h of heroes)if(validInt(data.mastery?.[h.id]))base.mastery[h.id]=data.mastery[h.id]
+  if(Array.isArray(data.relics))base.relics=relics.map(r=>r.id).filter(k=>data.relics.includes(k))
+  if(Array.isArray(data.fusions))base.fusions=recipes.map(r=>r.name).filter(k=>data.fusions.includes(k))
+  return base
+}
 function readSave(storage,reduce=false){
-  const base={version:1,best:0,wins:0,sfx:50,ui:50,shake:!reduce,fx:!reduce,numbers:true}
+  let best=0
   try{
-    base.best=Math.max(0,Number(storage.getItem('orbabyss-best'))||0)
-    for(const slot of [key,key+'-backup']){
+    const old=Number(storage.getItem('orbabyss-best'))
+    if(validInt(old))best=old
+    for(const slot of [key,key+'-backup','orbabyss-v1','orbabyss-v1-backup']){
       try{
-        const data=JSON.parse(storage.getItem(slot))
-        if(data?.version!==1||!Number.isSafeInteger(data.best)||data.best<0)continue
-        for(const k of ['sfx','ui'])if(Number.isFinite(data[k]))base[k]=Math.max(0,Math.min(100,data[k]))
-        for(const k of ['shake','fx','numbers'])if(typeof data[k]==='boolean')base[k]=data[k]
-        if(Number.isSafeInteger(data.wins)&&data.wins>=0)base.wins=data.wins
-        base.best=Math.max(base.best,data.best)
-        break
+        const data=normalize(JSON.parse(storage.getItem(slot)),reduce)
+        data.best=Math.max(best,data.best);return data
       }catch{}
     }
   }catch{}
-  return base
+  return normalize({version:2,best},reduce)
 }
 function saveProfile(storage,data){
   try{
-    const json=JSON.stringify(data)
-    storage.setItem(key,json)
-    storage.setItem(key+'-backup',json)
+    const json=JSON.stringify(normalize(data))
+    storage.setItem(key,json);storage.setItem(key+'-backup',json)
     return true
   }catch{return false}
+}
+function checkpoint(data,g){
+  data.best=Math.max(data.best,g.score);data.depth=Math.max(data.depth,g.wave)
+  const kills=g.kills-(g.recorded||0)
+  data.kills+=kills;g.recorded=g.kills
+  data.mastery[g.hero.id]=(data.mastery[g.hero.id]||0)+kills
+  for(const id of g.relics)if(!data.relics.includes(id))data.relics.push(id)
+  if(g.fusion&&!data.fusions.includes(g.fusion.name))data.fusions.push(g.fusion.name)
 }
 
 // audio
@@ -676,7 +784,7 @@ const atlas=new Image()
 atlas.src='assets/cast.webp'
 const aqua='#66ffea',gold='#ffd77d',red='#ff5777'
 class Renderer{
-  items=[]; shake=0;stop=0
+  items=[]; shake=0;stop=0;cache=new Map()
   constructor(canvas,settings){
     this.canvas=canvas;this.c=canvas.getContext('2d');this.settings=settings
     this.resize()
@@ -727,7 +835,8 @@ class Renderer{
     const c=this.c,[sx,sy,w,h,size]=frames[type]||[0,0,1,1,40],height=size*h/w
     const bob=Math.sin(t*(type==='bat'?10:4)+sx)*3
     c.fillStyle='#0304159c';c.beginPath();c.ellipse(x,y+height*.44,size*.36,6,0,0,Math.PI*2);c.fill()
-    if(hurt&&this.settings.fx)c.filter='brightness(1.75)'
+    const tint=type==='hero'&&this.hue?'hue-rotate('+this.hue+'deg)':'none'
+    const filter=hurt&&this.settings.fx?'brightness(1.75)':tint
     if(type==='cantor'||type==='hive'){
       c.save();c.translate(x,y+bob);c.scale(2,2)
       const cantor=type==='cantor'
@@ -746,8 +855,19 @@ class Renderer{
         c.fillStyle=palette[key];c.fillRect((i-7)*1.5,(j-pixels.length/2)*1.4,1.55,1.5)
       }
       c.restore()
-    }else if(atlas.naturalWidth)c.drawImage(atlas,sx/2,sy/2,w/2,h/2,Math.round(x-size/2),Math.round(y-height/2+bob),size,height)
-    c.filter='none'
+    }else if(atlas.naturalWidth){
+      const key=type+filter
+      let sprite=this.cache.get(key)
+      if(!sprite){
+        sprite=this.canvas.ownerDocument?.createElement('canvas')||new this.canvas.constructor(size*2,Math.ceil(height*2))
+        sprite.width=size*2;sprite.height=Math.ceil(height*2)
+        const paint=sprite.getContext('2d')
+        paint.imageSmoothingQuality='high';paint.filter=filter
+        paint.drawImage(atlas,sx/2,sy/2,w/2,h/2,0,0,sprite.width,sprite.height)
+        this.cache.set(key,sprite)
+      }
+      c.drawImage(sprite,Math.round(x-size/2),Math.round(y-height/2+bob),size,height)
+    }
   }
   draw(g,input,delta){
     const c=this.c,p=g.p,t=g.t
@@ -779,6 +899,11 @@ class Renderer{
     }
     for(const e of g.foes){
       const {x,y,r,type}=e
+      if(e.elite){
+        this.ring(x,y,32,gold,2)
+        if(e.volleyTime<.65)this.line(x,y,p.x,p.y,red,2)
+        c.fillStyle=gold;c.font='bold 11px sans-serif';c.fillText('ELITE',x,y-38)
+      }
       if(e.ice>0)this.ring(x,y,r+4,'#65d6ff',2)
       if(type==='warden'||type==='archer'){
         if(e.timer<.65||e.echo>0){
@@ -798,6 +923,11 @@ class Renderer{
     }
     if(p.inv>0)this.ring(p.x,p.y,31,'#ffecb3bb')
     c.save();c.translate(p.x,p.y+23);c.scale(1,.32);this.ring(0,0,28,aqua);c.restore()
+    this.hue={warden:0,duelist:228,weaver:282,oracle:149}[g.hero.id]
+    if(g.shield>0)this.ring(p.x,p.y,34,'#fce191',3)
+    if(g.charge>0){
+      c.strokeStyle='#ffcb6e';c.lineWidth=3;c.beginPath();c.arc(p.x,p.y,33,-Math.PI/2,Math.PI*2*g.charge/320-Math.PI/2);c.stroke()
+    }
     this.sprite('hero',p.x-3,p.y,t,false)
     this.dot(p.x,p.y,3,'#ecffff')
     for(const s of g.shots){
@@ -855,6 +985,7 @@ class Renderer{
 
 
 
+
 const $=id=>document.getElementById(id)
 const shapes={
  blade:'M21 3l-1 6-11 10-4-4L16 4zM3 13l8 8M3 21l4-4M15 5l4 4',
@@ -884,6 +1015,12 @@ try{storage=localStorage}catch{}
 const prefs=readSave(storage,matchMedia('(prefers-reduced-motion: reduce)').matches)
 const view=new Renderer($('game'),prefs)
 let starter='aether'
+function heroChoice(){return heroes.find(h=>h.id===prefs.hero&&available(h,prefs))||heroes[0]}
+function persist(){
+  const ok=saveProfile(storage,prefs)
+  if(!ok)$('best').textContent='Session only · Best '+prefs.best
+  return ok
+}
 let game,mode='menu',last=0,acc=0,returnTo
 const {input,reset}=controls($('game'),pause,()=>game?.pulse(),pick)
 const touch=matchMedia('(pointer:coarse)').matches
@@ -896,10 +1033,50 @@ function resize(){
 addEventListener('resize',resize)
 function event(kind,o,data){view.effect(kind,o,data);bus.play(kind,prefs,data)}
 function home(){
-  game=null;mode='menu';reset()
+  game=null;mode='menu';reset();$('menu').inert=false
   $('menu').hidden=false;$('field').hidden=$('overlay').hidden=true
   document.body.classList.remove('playing')
+  $('hero').title='Choose hero'
+  $('starter').title='Choose starting orb'
+  $('hero').innerHTML=icon(heroChoice().icon)+heroChoice().name
   $('best').textContent='◆  BEST  '+prefs.best.toLocaleString()
+}
+function selectHero(){
+  returnTo=home
+  const grid=heroes.map(h=>{
+    const locked=!available(h,prefs)
+    const lock=h.win?'Defeat the Warden':'Score '+h.unlock+' points'
+    return '<button class="heroCard" data-hero="'+h.id+'" style="--orb:'+h.color+'" '+(locked?'disabled':'')+'>'+icon(h.icon)+'<b>'+h.name+'</b><span>'+h.desc+'</span><small>'+(locked?lock:(prefs.mastery[h.id]||0)+' slain')+'</small></button>'
+  }).join('')
+  show('hero','Choose a hero','The expedition','<div class="heroGrid">'+grid+'</div><button id="back">Back</button>',true)
+  for(const b of document.querySelectorAll('[data-hero]'))b.onclick=()=>{prefs.hero=b.dataset.hero;persist();home()}
+  $('back').onclick=home
+}
+function journal(){
+  returnTo=home
+  const found=relics.filter(r=>prefs.relics.includes(r.id))
+  show('journal','Archive','Run records',
+    '<p>'+prefs.runs+' runs · '+prefs.wins+' Warden kills · '+prefs.kills+' slain<br>Best score '+prefs.best+' · Deepest wave '+prefs.depth+'</p>'+
+    '<small>Fusions · '+prefs.fusions.length+' / 6</small><p>'+(prefs.fusions.join(' · ')||'Fuse a resonant pair at level 4.')+'</p>'+
+    '<small>Relics · '+found.length+' / 6</small><p>'+(found.map(r=>r.name).join(' · ')||'Defeat a golden elite on wave 2.')+'</p>'+
+    '<div class="duo"><button id="export">Export save</button><button id="import">Import save</button></div><input hidden type="file" id="file" accept=".json"><p id="note"></p><button id="back">Back</button>')
+  $('back').onclick=home
+  $('export').onclick=()=>{
+    const a=document.createElement('a')
+    a.download='orb-abyss-save.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(prefs)],{type:'application/json'}))
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+  }
+  $('import').onclick=()=>$('file').click()
+  $('file').onchange=async e=>{
+    const file=e.target.files[0];if(!file)return
+    try{
+      if(file.size>65536)throw Error()
+      const next=normalize(JSON.parse(await file.text()))
+      if(mode!=='journal'||!confirm('Replace local records and settings with this save? Best score '+next.best+'.'))return
+      if(!saveProfile(storage,next))throw Error()
+      Object.assign(prefs,next);journal()
+    }catch{if($('note'))$('note').textContent='Import failed. Check your save file and browser storage.'}
+  }
 }
 function selectOrb(){
   returnTo=home
@@ -915,46 +1092,56 @@ function selectOrb(){
   select(current)
   $('ready').onclick=()=>{
     starter=current
-    $('starter').innerHTML=icon(orbs[current].icon)+'Starting orb · '+orbs[current].name
+    $('starter').innerHTML=icon(orbs[current].icon)+orbs[current].name
     home()
   }
 }
 function start(){
   reset();acc=0;view.items=[];view.stop=0;view.shake=0
-  game=new Game(crypto.getRandomValues(new Uint32Array(1))[0],event,starter)
+  game=new Game(crypto.getRandomValues(new Uint32Array(1))[0],event,starter,heroChoice().id)
+  game.lockedAtStart=heroes.filter(h=>!available(h,prefs))
+  prefs.runs++;persist()
   document.body.classList.add('playing')
   $('menu').hidden=true;$('field').hidden=false
   resume();resize()
 }
 function resume(){
-  mode=game.mode='play';$('overlay').hidden=true;reset();hud(true)
+  $('field').inert=false;mode=game.mode='play';$('overlay').hidden=true;reset();hud(true)
 }
 function show(next,label,title,html,wide=false){
   mode=next;reset();$('overlay').hidden=false
   $('panel').className=wide?'draft':''
   $('panel').innerHTML='<small>'+label+'</small><h2>'+title+'</h2>'+html
   $('panel').scrollTop=0
+  $('field').inert=true;$('menu').inert=true
+}
+function track(){
+  checkpoint(prefs,game);return persist()
 }
 function pick(i){
   if(mode!=='upgrade'||!game.choices[i])return
-  game.choose(i)
+  game.choose(i);track()
   if(game.mode==='upgrade')draft()
   else resume()
 }
 function draft(){
   const cards=game.choices.map((u,i)=>'<button class="card" style="--orb:'+(u.color||'var(--mint)')+'" data-pick="'+i+'">'+icon(u.icon)+'<small>0'+(i+1)+' · '+(u.label||('Rank '+((game.build[u.id]||0)+1)))+'</small><b>'+u.name+'</b><span>'+u.describe(game)+'</span></button>').join('')
-  show('upgrade','Level '+game.level+'  ◆  Wave '+game.wave,game.loadout.length===1?'Choose a second orb':'Choose a power','<div class="cards">'+cards+'</div><p class="summary">Choose one to continue. '+(touch?'':'Keys 1 – 3')+'</p>',true)
+  show('upgrade','Level '+game.level+'  ◆  Wave '+game.wave,game.treasure?'Claim a relic':game.loadout.length===1?'Choose a second orb':'Choose a power','<div class="cards">'+cards+'</div><p class="summary">Choose one to continue. '+(touch?'':'Keys 1 – 3')+'</p>',true)
   document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pick(+b.dataset.pick))
 }
 function summary(){
-  return '<p>'+equipment(game)+'<br>Wave '+game.wave+' &nbsp; · &nbsp; Level '+game.level+' &nbsp; · &nbsp; '+game.kills+' slain<br>Score '+game.score+' &nbsp; · &nbsp; Best '+prefs.best+'</p>'
+  const loot=relics.filter(r=>game.relics.includes(r.id)).map(r=>r.name)
+  return '<p>'+game.hero.name+' · '+equipment(game)+'<br>Wave '+game.wave+' &nbsp; · &nbsp; Level '+game.level+' &nbsp; · &nbsp; '+game.kills+' slain<br>Score '+game.score+' &nbsp; · &nbsp; Best '+prefs.best+(loot.length?'<br>'+loot.join(' · '):'')+'</p>'
 }
 function results(){
   const win=game.mode==='won'
-  prefs.best=Math.max(prefs.best,game.score)
+  const before=game.lockedAtStart
   if(win)prefs.wins++
-  const saved=saveProfile(storage,prefs)
+  const saved=track()
+  const unlocked=before.filter(h=>available(h,prefs)).map(h=>h.name)
+  game.lockedAtStart=before.filter(h=>!available(h,prefs))
   show(game.mode,'Eclipse Court',win?'Warden defeated':'The abyss prevailed',summary()+
+    (unlocked.length?'<p>Unlocked '+unlocked.join(' and ')+'</p>':'')+
     (!saved?'<p>Local storage unavailable. Record kept for this session.</p>':'')+
     '<div class="stack">'+(win?'<button id="deeper" class="primary">Descend deeper</button>':'')+
     '<button id="again" class="'+(win?'':'primary')+'">New run</button><button id="home">Main menu</button></div>')
@@ -962,14 +1149,14 @@ function results(){
   if(win)$('deeper').onclick=()=>{game.nextWave();if(game.mode==='upgrade')draft();else resume()}
 }
 function paused(){
-  game.mode='paused'
+  track();game.mode='paused'
   show('paused','Eclipse Court','Paused',summary()+'<div class="stack"><button id="resume" class="primary">Resume</button><button id="options">Settings</button><button id="restart">Restart run</button><button id="home">Main menu</button></div>')
   $('resume').onclick=resume;$('restart').onclick=start;$('home').onclick=home;$('options').onclick=settings
 }
 function pause(){
   if(mode==='play')paused()
   else if(mode==='paused')resume()
-  else if(mode==='settings'||mode==='help'||mode==='orb')returnTo()
+  else if(mode==='settings'||mode==='help'||mode==='orb'||mode==='hero'||mode==='journal')returnTo()
 }
 function settings(){
   returnTo=game?paused:home
@@ -989,17 +1176,18 @@ function guide(){
 function set(id,value){if($(id).textContent!==value)$(id).textContent=value}
 function hud(force=false){
   const g=game,p=g.p
-  set('equipped',equipment(g))
+  set('equipped',equipment(g)+(g.relics.length?' · '+g.relics.length+' relic'+(g.relics.length===1?'':'s'):''))
   set('hp',p.hp+' / '+p.max+' HP');set('level','LV '+g.level+' · '+g.xp+'/'+g.need)
   set('score',g.score+' pts');set('wave','Wave '+g.wave)
   $('life').style.width=p.hp/p.max*100+'%';$('xp').style.width=Math.min(100,g.xp/g.need*100)+'%'
   const label=g.cool>0?'Pulse · '+Math.ceil(g.cool)+'s':'Rift Pulse'
   if($('pulse').lastElementChild.textContent!==label)$('pulse').lastElementChild.textContent=label
-  $('pulse').disabled=g.cool>0
+  if($('pulse').disabled!==(g.cool>0))$('pulse').disabled=g.cool>0
   if(force||$('steps').dataset.stage!==String(g.stage)){
     $('steps').dataset.stage=g.stage
     $('steps').innerHTML=Array.from({length:5},(_,i)=>'<i class="'+(i<g.stage?'on':'')+'"></i>').join('')
-    $('stats').innerHTML=g.multi+' × '+equipment(g)+'<br>'+g.power+' DMG &nbsp; · &nbsp; '+g.crit+'% CRIT<br>'+g.bounce+' bounces &nbsp; · &nbsp; '+g.rate.toFixed(2)+'s'
+    $('keepsakes').innerHTML=relics.filter(r=>g.relics.includes(r.id)).map(r=>'<div title="'+r.desc+'">'+r.name+'</div>').join('')
+    $('stats').innerHTML=g.hero.name+'<br>'+g.multi+' × '+equipment(g)+'<br>'+g.power+' DMG &nbsp; · &nbsp; '+g.crit+'% CRIT<br>'+g.bounce+' bounces &nbsp; · &nbsp; '+g.rate.toFixed(2)+'s'
     $('build').innerHTML=Object.entries(g.build).map(([id,n])=>{
       const u=upgrades.find(a=>a.id===id)
       return '<span title="'+u.name+' · Rank '+n+'">'+icon(u.icon)+n+'</span>'
@@ -1021,13 +1209,14 @@ function frame(ms){
   }
   requestAnimationFrame(frame)
 }
-$('starter').onclick=selectOrb;$('start').onclick=start;$('guide').onclick=guide;$('settings').onclick=settings
+$('hero').onclick=selectHero;$('journal').onclick=journal;$('starter').onclick=selectOrb;$('start').onclick=start;$('guide').onclick=guide;$('settings').onclick=settings
 $('pause').onclick=pause;$('pulse').onclick=()=>game?.pulse()
 addEventListener('pointerdown',()=>bus.unlock(),{once:true})
 addEventListener('keydown',()=>bus.unlock(),{once:true})
 document.addEventListener('click',e=>{if(e.target.closest('button'))bus.play('ui',prefs)},true)
 addEventListener('blur',()=>{reset();if(mode==='play')paused()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')paused()})
+addEventListener('pagehide',()=>{if(game)track()})
 home();requestAnimationFrame(frame)
 
 })();

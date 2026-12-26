@@ -56,9 +56,15 @@ export function orbChoices(g,hand){
 }
 export function launch(g,a){
   const type=g.loadout[g.volley++%g.loadout.length]
-  for(let i=0;i<g.multi;i++){
-    const angle=a+(i-(g.multi-1)/2)*.115
-    g.orb(g.p,angle,1,false,type)
+  const prophecy=g.hero.id==='oracle'&&g.volley%4===0
+  const extra=g.relics.includes('prism')&&g.volley%3===0?2:0
+  const count=g.multi+Number(prophecy)+extra
+  const charged=g.charge>=320
+  if(charged)g.charge=0
+  for(let i=0;i<count;i++){
+    const angle=a+(i-(count-1)/2)*.115
+    const orb=g.orb(g.p,angle,charged?3:1,false,type)
+    if(orb)orb.guaranteed=prophecy
     if(type==='echo'||g.fusion?.a==='echo')g.echoes.push({time:.28,x:g.p.x,y:g.p.y,angle,type})
   }
   g.emit('cast',g.p,orbs[type].hz)

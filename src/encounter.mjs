@@ -1,3 +1,4 @@
+import {empowerElite} from './legacy.mjs'
 import {W,H,dt,distance,clamp} from './physics.mjs'
 import {enemies} from './content.mjs'
 
@@ -30,6 +31,7 @@ export function formation(g){
     if(g.stage===4&&row===1&&i===5)type='hive'
     spawn(g,type,36+i*gap,78+row*68+offset)
   }
+  empowerElite(g)
   g.emit('wave',g.p)
 }
 function shoot(g,e,count,spread,speed){
@@ -80,6 +82,7 @@ export function stepEnemies(g){
     e.age+=dt;e.timer-=dt;e.hit-=dt;e.ice-=dt
     if(e.type==='warden'){warden(g,e);continue}
     if(e.root>0){e.root-=dt;continue}
+    if(e.elite&&(e.volleyTime-=dt)<=0){shoot(g,e,3,.32,218);e.volleyTime=3.1}
     if(e.type==='cantor'&&e.timer<=0){
       const ally=g.foes.find(f=>f!==e&&!f.dead&&f.hp<f.max&&distance(f,e)<230)
       if(ally){ally.hp=Math.min(ally.max,ally.hp+22);g.emit('mend',e,ally)}

@@ -37,3 +37,19 @@ The 40-seed Aether runs yielded 1 stationary win, 30 strafe wins and 40 strafe-p
 A separate six-seed sweep of each of the 12 starters reached a fusion and victory in 72/72 automated strafing runs using Pulse and first-card picks. Initially Void averaged 29.1 s while Thorn averaged 47.5 s. Tuning rift damage and introducing returning thorns narrowed the range across starters to 30.0–36.7 s. This sample favors optimal pairing and cannot predict player win rates. The simulation still runs faster than real time. At 12 and 144 active orbs p95 was approximately 0.061 and 0.204 ms/tick respectively in one Node sample, excluding drawing.
 
 Known limitations include the dominant first-card fusion path, shared impact sound family, no persistent recipe journal and no physical touch or low-end GPU profiling. Frame rate in particle-heavy rooms needs a hardware pass.
+
+## 0.2.0 • Live Chrome check
+
+Opened the confirmed public version, selected Ember, entered the court, paired with Frost at level 2, selected Rapid Casting by keyboard, triggered Pulse and fused Thermal Rupture at level 4. Verified the new name in both HUD and pause summary. No game-origin warnings or errors observed. Browser time advanced unevenly in the remote session, so no desktop FPS claim is made. Ten separate headless endurance runs continued after the first win, reaching waves 35–65 and simulating 3,971.5 seconds combined. Peak count was 144 shots.
+
+## 0.3.0 • Expedition
+
+25 automated tests passed, including four hero passives, elite rewards, duplicate relic protection, all six relic modifiers, v1 migration, backup recovery and synthetic two-pointer cancellation. A full-run test initially stopped at a second pending draft when an elite and a level-up coincided. The runner now plays all queued drafts. A focused regression test verifies the relic and next level can both be claimed.
+
+In the 40-seed Aether sample, stationary play won 1/40, strafing 39/40, and strafing with Pulse 40/40. The 72-run sweep of all starters reached 72 fusions and won all first encounters. Average time by starter ranged from 27.8 to 37.1 simulation seconds, excluding drafts. Relics make automated first clears easier. First-wave learning and difficulty after unlocks still need human study.
+
+At 24 enemies and 12/144 projectiles, p95 isolated simulation time was 0.061/0.159 ms per step. No renderer or device FPS is implied. Cached sprite variants avoid repeated full-resolution resampling during combat.
+
+Remaining checks include physical touch devices, actual file download and import dialogs, browser audio listening tests, longer human playtests and performance on low-end GPUs. Hero silhouettes still share the same base sprite, differentiated by tint, equipment and ability effects. The current record archive lists discoveries. Mid-run resumption, settlement and the full recipe journal are future milestones.
+
+One Aether endurance run per hero with seed 7 reached wave 75 (Vanguard), 70 (Duelist), 136 (Riftweaver), and 60 (Oracle). The Riftweaver was still alive at the 900-second test cutoff. The other three died. Total simulated time was about 2,693 s. This single-seed outlier warrants review of late-game cooldown chaining before adding permanent combat bonuses.

@@ -93,6 +93,6 @@ test('record migration, settings round trip, backup and unavailable storage',()=
   const data=readSave(s);assert.equal(data.best,380)
   data.sfx=33;data.wins=2;assert.ok(saveProfile(s,data))
   assert.deepEqual(readSave(s),data)
-  m.set('orbabyss-v1','broken');assert.deepEqual(readSave(s),data)
+  m.set('orbabyss-v2','broken');assert.deepEqual(readSave(s),data)
   assert.equal(readSave(null).best,0);assert.equal(saveProfile(null,data),false)
 })
