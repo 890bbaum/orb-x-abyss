@@ -105,3 +105,19 @@ input[type=checkbox]{width:19px;height:19px}
  .meter{margin:5px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.orbgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.orbgrid button{font-size:15px;min-height:62px;padding:8px;gap:8px}
+.orbgrid svg,.card svg{color:var(--orb)}
+.orbgrid [aria-pressed=true]{border-color:var(--orb);background:#25364c}
+#panel #description{margin:18px 0;min-height:46px;color:#e3ddc9}
+#equipped{display:none;font-size:12px;color:var(--mint);text-align:right}
+#pulse:disabled{opacity:.72}
+@media(max-width:900px),(max-aspect-ratio:6/5),(max-height:580px){#equipped{display:block}}
+@media(max-width:610px){
+ .orbgrid{grid-template-columns:repeat(3,1fr);gap:5px}
+ .orbgrid button{flex-direction:column;gap:2px;font-size:13px;min-height:48px;padding:6px}
+ .orbgrid svg{width:17px;height:17px}
+ #panel #description{font-size:13px}
+}
+@media(max-height:650px){.rule{margin-bottom:2vh}nav{gap:6px}nav button{min-height:41px}}
+@media(max-height:380px) and (orientation:landscape){footer{display:none}}

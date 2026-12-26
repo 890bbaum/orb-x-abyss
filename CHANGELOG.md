@@ -1,5 +1,11 @@
 # Version history
 
+## 0.2.0 • Orb expansion
+- Choose from 12 starters, acquire a second orb and combine six resonant pairs.
+- Added burn, stacking poison, roots, gravity, orbiting stars, rifts, echoes, returning thorns and healing.
+- Added Cantor and Hive formations, Slipstream and Resonance upgrades, elemental cues and 9 regression tests.
+- Preserved the 0.1.1 profile format, control scheme and offline build.
+
 ## 0.1.1 • Eclipse Court
 - Rebuilt the initial 0.1 combat foundation in modules, retaining offline play and the legacy record.
 - Added fixed-step swept collisions, seeded formations, four mob types and a two-phase Abyss Warden.

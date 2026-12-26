@@ -1,3 +1,4 @@
+import {orbs,equipment,partner,recipeFor} from './orbs.mjs'
 import {dt} from './physics.mjs'
 import {Game} from './game.mjs'
 import {upgrades} from './content.mjs'
@@ -33,6 +34,7 @@ let storage
 try{storage=localStorage}catch{}
 const prefs=readSave(storage,matchMedia('(prefers-reduced-motion: reduce)').matches)
 const view=new Renderer($('game'),prefs)
+let starter='aether'
 let game,mode='menu',last=0,acc=0,returnTo
 const {input,reset}=controls($('game'),pause,()=>game?.pulse(),pick)
 const touch=matchMedia('(pointer:coarse)').matches
@@ -43,16 +45,34 @@ function resize(){
   if(game)view.draw(game,input,0)
 }
 addEventListener('resize',resize)
-function event(kind,o,data){view.effect(kind,o,data);bus.play(kind,prefs)}
+function event(kind,o,data){view.effect(kind,o,data);bus.play(kind,prefs,data)}
 function home(){
   game=null;mode='menu';reset()
   $('menu').hidden=false;$('field').hidden=$('overlay').hidden=true
   document.body.classList.remove('playing')
   $('best').textContent='◆  BEST  '+prefs.best.toLocaleString()
 }
+function selectOrb(){
+  returnTo=home
+  const grid=Object.values(orbs).map(o=>'<button data-orb="'+o.id+'" style="--orb:'+o.color+'">'+icon(o.icon)+o.name+'</button>').join('')
+  show('orb','Loadout','Starting orb','<div class="orbgrid">'+grid+'</div><p id="description"></p><button id="ready" class="primary">Confirm orb</button>',true)
+  let current=starter
+  function select(id){
+    current=id
+    for(const b of document.querySelectorAll('[data-orb]'))b.setAttribute('aria-pressed',String(b.dataset.orb===id))
+    $('description').innerHTML=orbs[id].desc+'<br>Pair with '+orbs[partner(id)].name+' for '+recipeFor(id).name+'.'
+  }
+  for(const b of document.querySelectorAll('[data-orb]'))b.onclick=()=>select(b.dataset.orb)
+  select(current)
+  $('ready').onclick=()=>{
+    starter=current
+    $('starter').innerHTML=icon(orbs[current].icon)+'Starting orb · '+orbs[current].name
+    home()
+  }
+}
 function start(){
   reset();acc=0;view.items=[];view.stop=0;view.shake=0
-  game=new Game(crypto.getRandomValues(new Uint32Array(1))[0],event)
+  game=new Game(crypto.getRandomValues(new Uint32Array(1))[0],event,starter)
   document.body.classList.add('playing')
   $('menu').hidden=true;$('field').hidden=false
   resume();resize()
@@ -73,12 +93,12 @@ function pick(i){
   else resume()
 }
 function draft(){
-  const cards=game.choices.map((u,i)=>'<button class="card" data-pick="'+i+'">'+icon(u.icon)+'<small>0'+(i+1)+' · RANK '+((game.build[u.id]||0)+1)+'</small><b>'+u.name+'</b><span>'+u.describe(game)+'</span></button>').join('')
-  show('upgrade','Level '+game.level+'  ◆  Wave '+game.wave,'Choose a power','<div class="cards">'+cards+'</div><p class="summary">Choose one to continue. '+(touch?'':'Keys 1 – 3')+'</p>',true)
+  const cards=game.choices.map((u,i)=>'<button class="card" style="--orb:'+(u.color||'var(--mint)')+'" data-pick="'+i+'">'+icon(u.icon)+'<small>0'+(i+1)+' · '+(u.label||('Rank '+((game.build[u.id]||0)+1)))+'</small><b>'+u.name+'</b><span>'+u.describe(game)+'</span></button>').join('')
+  show('upgrade','Level '+game.level+'  ◆  Wave '+game.wave,game.loadout.length===1?'Choose a second orb':'Choose a power','<div class="cards">'+cards+'</div><p class="summary">Choose one to continue. '+(touch?'':'Keys 1 – 3')+'</p>',true)
   document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pick(+b.dataset.pick))
 }
 function summary(){
-  return '<p>Wave '+game.wave+' &nbsp; · &nbsp; Level '+game.level+' &nbsp; · &nbsp; '+game.kills+' slain<br>Score '+game.score+' &nbsp; · &nbsp; Best '+prefs.best+'</p>'
+  return '<p>'+equipment(game)+'<br>Wave '+game.wave+' &nbsp; · &nbsp; Level '+game.level+' &nbsp; · &nbsp; '+game.kills+' slain<br>Score '+game.score+' &nbsp; · &nbsp; Best '+prefs.best+'</p>'
 }
 function results(){
   const win=game.mode==='won'
@@ -100,7 +120,7 @@ function paused(){
 function pause(){
   if(mode==='play')paused()
   else if(mode==='paused')resume()
-  else if(mode==='settings'||mode==='help')returnTo()
+  else if(mode==='settings'||mode==='help'||mode==='orb')returnTo()
 }
 function settings(){
   returnTo=game?paused:home
@@ -114,12 +134,13 @@ function settings(){
 }
 function guide(){
   returnTo=home
-  show('help','Forgotten Ruins','How to play','<div class="guide"><p><strong>Move</strong> with WASD, arrows or a drag in the lower half. Dodge red bolts and leave marked lanes before they erupt.</p><p><strong>Aim</strong> by holding the mouse or touching the upper arena. Release for automatic fire at the nearest enemy. Bank shots into groups.</p><p><strong>Rift Pulse</strong> redirects your orbs, launches a fan and erases hostile bolts. Press Space or tap the button.</p><p>Blue crystals fly to you. Choose a power each level and defeat the <strong>Warden on wave 5</strong>.</p></div><button class="primary" id="back">Back</button>')
+  show('help','Forgotten Ruins','How to play','<div class="guide"><p><strong>Move</strong> with WASD, arrows or a drag in the lower half. Dodge red bolts and leave marked lanes before they erupt.</p><p><strong>Aim</strong> by holding the mouse or touching the upper arena. Release for automatic fire at the nearest enemy. Bank shots into groups.</p><p><strong>Rift Pulse</strong> redirects your orbs, launches a fan and erases hostile bolts. Press Space or tap the button.</p><p>Blue crystals fly to you. Pick a resonant pair at level 2, fuse from level 4 and defeat the <strong>Warden on wave 5</strong>.</p></div><button class="primary" id="back">Back</button>')
   $('back').onclick=home
 }
 function set(id,value){if($(id).textContent!==value)$(id).textContent=value}
 function hud(force=false){
   const g=game,p=g.p
+  set('equipped',equipment(g))
   set('hp',p.hp+' / '+p.max+' HP');set('level','LV '+g.level+' · '+g.xp+'/'+g.need)
   set('score',g.score+' pts');set('wave','Wave '+g.wave)
   $('life').style.width=p.hp/p.max*100+'%';$('xp').style.width=Math.min(100,g.xp/g.need*100)+'%'
@@ -129,7 +150,7 @@ function hud(force=false){
   if(force||$('steps').dataset.stage!==String(g.stage)){
     $('steps').dataset.stage=g.stage
     $('steps').innerHTML=Array.from({length:5},(_,i)=>'<i class="'+(i<g.stage?'on':'')+'"></i>').join('')
-    $('stats').innerHTML=g.multi+' × Aether Orb<br>'+g.power+' DMG &nbsp; · &nbsp; '+g.crit+'% CRIT<br>'+g.bounce+' bounces &nbsp; · &nbsp; '+g.rate.toFixed(2)+'s'
+    $('stats').innerHTML=g.multi+' × '+equipment(g)+'<br>'+g.power+' DMG &nbsp; · &nbsp; '+g.crit+'% CRIT<br>'+g.bounce+' bounces &nbsp; · &nbsp; '+g.rate.toFixed(2)+'s'
     $('build').innerHTML=Object.entries(g.build).map(([id,n])=>{
       const u=upgrades.find(a=>a.id===id)
       return '<span title="'+u.name+' · Rank '+n+'">'+icon(u.icon)+n+'</span>'
@@ -151,7 +172,7 @@ function frame(ms){
   }
   requestAnimationFrame(frame)
 }
-$('start').onclick=start;$('guide').onclick=guide;$('settings').onclick=settings
+$('starter').onclick=selectOrb;$('start').onclick=start;$('guide').onclick=guide;$('settings').onclick=settings
 $('pause').onclick=pause;$('pulse').onclick=()=>game?.pulse()
 addEventListener('pointerdown',()=>bus.unlock(),{once:true})
 addEventListener('keydown',()=>bus.unlock(),{once:true})

@@ -26,6 +26,8 @@ export function formation(g){
     if(row===0&&g.stage>=2&&i%3===1)type='archer'
     else if(row===1&&g.stage>=2&&i%3===1)type='guard'
     else if((row>0||g.stage>2)&&g.rand()<.28)type='bat'
+    if(g.stage>=3&&row===0&&i===3)type='cantor'
+    if(g.stage===4&&row===1&&i===5)type='hive'
     spawn(g,type,36+i*gap,78+row*68+offset)
   }
   g.emit('wave',g.p)
@@ -77,8 +79,19 @@ export function stepEnemies(g){
     if(e.dead)continue
     e.age+=dt;e.timer-=dt;e.hit-=dt;e.ice-=dt
     if(e.type==='warden'){warden(g,e);continue}
-    const k=e.speed*dt*(e.ice>0?.5:1)*(1+g.depth*.14)
-    if(e.y<325&&e.age<11){
+    if(e.root>0){e.root-=dt;continue}
+    if(e.type==='cantor'&&e.timer<=0){
+      const ally=g.foes.find(f=>f!==e&&!f.dead&&f.hp<f.max&&distance(f,e)<230)
+      if(ally){ally.hp=Math.min(ally.max,ally.hp+22);g.emit('mend',e,ally)}
+      e.timer=1.65
+    }
+    if(e.type==='hive'&&e.timer<=0&&(e.brood||0)<3){
+      e.brood=(e.brood||0)+1
+      spawn(g,'bat',clamp(e.x+35,32,W-32),Math.max(32,e.y-40))
+      e.timer=2.2
+    }
+    const k=e.speed*dt*(e.ice>0||e.dragTime>0?.5:1)*(1+g.depth*.14)
+    if(e.y<325&&e.age<11&&!(e.dragTime>0)){
       e.y+=k
       e.x=e.origin+Math.sin(e.age*(e.type==='bat'?3:1.2))*13
     }else{
