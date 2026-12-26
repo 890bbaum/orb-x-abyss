@@ -1,28 +1,17 @@
-# Recommended 0.2 plan · The Veiled Offering
+# Recommended 0.3 plan · Evolution and fusion
 
-The goal is to make two runs with the same hero develop differently while retaining reliable control over build direction.
+## 1. Validate difficulty with people
 
-## 1. Lock the baseline
+Collect opt-in observations from first-time and experienced players. Record seed, hero, first upgrade, time spent choosing, damage received by wave, orb diversity, slot occupancy and boss phases seen. The automated pilot is precise. Use human outcomes before raising baseline HP. Give unusually strong builds a reason to dodge in phase two, such as a clearly telegraphed transition pattern. Keep a low-rarity victory test.
 
-Keep a small seed suite for 0.1. Record completion rate, time to first level, late-wave incoming damage, share of damage by orb, offers skipped and peak projectiles. Add a manual playtest pass with at least one new player and one experienced player. Use the same input profiles for balance comparisons.
+## 2. Ship a small evolution set
 
-## 2. Randomize growth independently
+Start with two branches each for Arcane, Fire and Ice. Require a level-five base instance and offer a choice only when both outcomes are valid. Show damage, behavior, inherited quality and lost effects side by side. Keep the current orb until confirmation. Track evolution discovery separately.
 
-At each level, roll a bounded base-stat gain using a dedicated seeded stream. Display the exact gain and its effect on the next volley. Keep a minimum offensive gain over a fixed number of levels to guard against a long drought. Retain the ability to reproduce a run from its seed and choices.
+## 3. Prototype three fusion recipes
 
-## 3. Introduce face-down offers
+Use stable source IDs, parent lists and elemental tags. Resolve both inputs and the destination in one transaction. Preview inherited modifiers and cap child projectiles across all recipes. Lock a seeded outcome before confirmation. Test cancellation, duplicate IDs, full bags, stale targets and effect attribution after consuming a parent. Keep ordinary face-down rewards generated during the run.
 
-Generate three independent offers when the level threshold is crossed. Present them face-down, let the player reveal them and commit exactly one. Keep the roll stable through menu visits and input retries. No personal deck, pre-run card list or permanent draw pile. Start with common, rare and a tightly capped jackpot tier. Include a way to acquire an additional orb early.
+## 4. Verify before expanding
 
-## 4. Add build decisions
-
-Prototype one additional slot earned during the run, meaningful duplicates and a small set of orb ranks. Preview current versus proposed damage, speed, effects and slot changes before accepting an upgrade. Test synergy between two existing elements before introducing a large reaction table.
-
-## 5. Release gates
-
-- Reproduce offers and stat growth across reloadable test fixtures. Prevent duplicate grants from repeated taps or key presses.
-- Maintain the current 8–12 minute target for successful normal runs. Inspect weak and strong seed outliers separately.
-- Repeat offline launch, input, 20 restarts, both outcomes, settings persistence, mobile layout and performance checks.
-- Validate a save migration with malformed, empty and existing 0.1 records.
-
-Leave fusion trees, permanent mastery, settlement building and infinite progression for later milestones. Each needs its own balance and persistence contract.
+Add a schema migration fixture for each previous save format, headless replay traces and a dense-wave benchmark on physical Windows hardware. Test touch controls on iOS Safari and Android Chrome. Add a cross-device save export after validating corrupted imports. Keep settlement growth, endless modes, broad mutations and a large relic roster for subsequent releases.

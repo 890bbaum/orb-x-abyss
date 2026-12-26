@@ -31,6 +31,7 @@ export class Effects implements Feedback {
   private bits = new Pool<Speck>(LIMIT.particles, () => ({}) as Speck)
   private labels = new Pool<Label>(LIMIT.texts, () => ({}) as Label)
   private lines = new Pool<Bolt>(22, () => ({}) as Bolt)
+  rng = Math.random
   private remaining = 0
   force = 0
   constructor(
@@ -57,21 +58,21 @@ export class Effects implements Feedback {
     for (let i = 0; i < Math.round((count * this.prefs.particles) / 100); i++) {
       const b = this.bits.take()
       if (!b) break
-      const angle = Math.random() * Math.PI * 2,
-        speed = 30 + Math.random() * (count < 10 ? 110 : 220)
+      const angle = this.rng() * Math.PI * 2,
+        speed = 30 + this.rng() * (count < 10 ? 110 : 220)
       b.x = x
       b.y = y
       b.color = color
       b.vx = Math.cos(angle) * speed
       b.vy = Math.sin(angle) * speed
-      b.size = 1 + Math.random() * 3
-      b.t = 0.14 + Math.random() * 0.32
+      b.size = 1 + this.rng() * 3
+      b.t = 0.14 + this.rng() * 0.32
     }
   }
   text(x: number, y: number, value: string, color: string, loud = false) {
     if (!this.prefs.numbers && value !== 'ECHO') return
     // Separate damage from near-simultaneous impacts, especially at the crown.
-    let tx = clamp(x + Math.random() * 14 - 7, 50, 550)
+    let tx = clamp(x + this.rng() * 14 - 7, 50, 550)
     for (let i = 0; i < 5; i++) {
       let overlaps = false
       for (const other of this.labels.active) {
@@ -95,7 +96,7 @@ export class Effects implements Feedback {
     if (bolt) Object.assign(bolt, { x, y, tx, ty, color, t: 0.22 })
   }
   shake(strength: number) {
-    this.force = Math.max(this.force, (strength * this.prefs.shake) / 100)
+    this.force = this.prefs.reduced ? 0 : Math.max(this.force, (strength * this.prefs.shake) / 100)
   }
   draw(c: CanvasRenderingContext2D, dt: number) {
     this.force = Math.max(0, this.force - dt * 18)
@@ -126,8 +127,8 @@ export class Effects implements Feedback {
       c.moveTo(b.x, b.y)
       for (let j = 1; j < 10; j++)
         c.lineTo(
-          b.x + ((b.tx - b.x) * j) / 10 + Math.random() * 14 - 7,
-          b.y + ((b.ty - b.y) * j) / 10 + Math.random() * 14 - 7,
+          b.x + ((b.tx - b.x) * j) / 10 + this.rng() * 14 - 7,
+          b.y + ((b.ty - b.y) * j) / 10 + this.rng() * 14 - 7,
         )
       c.lineTo(b.tx, b.ty)
       c.globalAlpha = b.t * 3

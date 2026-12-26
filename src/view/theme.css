@@ -1221,3 +1221,589 @@ label b {
     background-position: 50% 35%;
   }
 }
+
+/* Fate & Fortune */
+#panel.fortune {
+  width: min(1190px, 99vw);
+  padding: clamp(16px, 2.7vh, 32px) clamp(18px, 2.5vw, 36px);
+  background: radial-gradient(ellipse at 50% 0, #223556, #101127 47%, #080b1d 90%);
+  overflow-x: hidden;
+}
+.fortune header {
+  margin: 0 0 10px;
+}
+.fortune header:after {
+  margin-top: 7px;
+}
+.fortune h1 {
+  margin-top: 3px;
+}
+#panel.great {
+  box-shadow:
+    0 0 55px #ff8e3457,
+    inset 0 0 45px #ffbb3820;
+}
+.great h1 {
+  color: #ffdc79;
+  text-shadow: 0 0 26px #ffa72b;
+}
+.gains,
+.chips,
+.toolrow,
+.fortuneTools,
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gains span,
+.chips span {
+  border: 1px solid #718caa54;
+  background: #05091a85;
+  padding: 6px 12px;
+  font-size: 14px;
+  color: #cad5eb;
+  border-radius: 4px;
+}
+.gains b,
+.chips span,
+.fortuneTools b,
+.delta {
+  color: var(--aqua);
+}
+.gains i {
+  font-style: normal;
+  color: #a6bad2;
+  margin-left: 6px;
+}
+.arrival .gains span {
+  animation: open 0.24s both;
+  animation-delay: calc(var(--n) * 35ms);
+}
+.arrival .hand {
+  animation: open 0.32s ease-out 0.23s both;
+}
+.fortuneBar {
+  display: flex;
+  justify-content: space-between;
+  font: 600 14px Barlow;
+  color: var(--gold);
+  margin: 14px 0 9px;
+}
+.hand {
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  gap: clamp(6px, 1vw, 18px);
+  perspective: 1200px;
+}
+.tarot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(240px, 36vh, 340px);
+  border: 1px solid var(--tone, var(--gold));
+  padding: 14px 9px;
+  border-radius: 7px;
+  background: linear-gradient(145deg, #172748, #080b24 55%, #191539);
+  color: var(--gold);
+  gap: 7px;
+  box-shadow:
+    inset 0 0 0 4px #0b1027,
+    inset 0 0 0 5px #b19d6355,
+    0 6px 18px #040511b8;
+}
+.engraving {
+  position: absolute;
+  width: 96%;
+  height: 94%;
+  inset: 3% 2%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px #fec95f44);
+}
+.reverse {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse, #0c606a55, transparent 65%),
+    repeating-linear-gradient(45deg, #9cc8ff09 0 1px, transparent 1px 9px),
+    linear-gradient(135deg, #10294c, #100f30 68%, #1e2b50);
+}
+.reverse:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-150%);
+  transition: transform 0.65s;
+  background: linear-gradient(115deg, transparent 25%, #ffd98636, transparent 70%);
+}
+.reverse:hover:not(:disabled):before {
+  transform: translateX(135%);
+}
+.reverse:hover:not(:disabled) {
+  transform: translateY(-5px);
+  box-shadow: 0 0 18px #4bddeb52;
+}
+.roman {
+  position: absolute;
+  bottom: 8%;
+  color: #fff3c8;
+  font: 600 13px var(--display);
+  background: #10132b;
+  padding: 3px 8px;
+}
+.tarot.face {
+  justify-content: flex-start;
+  background: radial-gradient(
+    ellipse at 50% 0,
+    color-mix(in srgb, var(--tone) 23%, #101124),
+    #0b1025 74%
+  );
+  color: var(--tone);
+}
+.face small {
+  font-size: 11px;
+  letter-spacing: 0.085em;
+  color: var(--tone);
+}
+.face .jewel,
+.face > .icon {
+  width: clamp(32px, 5vh, 52px);
+  height: clamp(32px, 5vh, 52px);
+  margin-top: 4px;
+}
+.face h3 {
+  font-size: clamp(15px, 1.26vw, 20px);
+  line-height: 1.13;
+}
+#panel .face p {
+  font-size: 14px;
+  line-height: 1.25;
+  margin: 1px auto;
+  color: #d4deef;
+}
+.orbline,
+.affix,
+.face strong {
+  font-size: 12px;
+  color: #dde2f5;
+}
+.face .claim {
+  width: 92%;
+  margin-top: auto;
+  color: var(--tone);
+  border-color: var(--tone);
+}
+.flipping {
+  animation: flip 0.33s ease-out;
+}
+.face.jackpot {
+  box-shadow:
+    inset 0 0 34px #ff587b55,
+    0 0 17px #de3d7155;
+}
+.jackpot.flipping {
+  animation: flip 0.58s cubic-bezier(0.15, 0.72, 0.24, 1.4);
+}
+@keyframes flip {
+  from {
+    transform: rotateY(-86deg) scale(0.9);
+    filter: brightness(3);
+  }
+  to {
+    transform: none;
+    filter: none;
+  }
+}
+#panel .tip {
+  margin: 11px 0;
+  font-size: 14px;
+}
+.toolrow,
+.strip {
+  margin-top: 15px;
+}
+.toolrow {
+  margin-bottom: 12px;
+}
+.fortuneTools button,
+.toolrow button,
+.claim {
+  font-size: 14px;
+  color: #f6e5bb;
+  border: 1px solid #8a9bbe66;
+  padding: 8px 13px;
+  background: #131c34;
+  border-radius: 4px;
+}
+.fortuneTools b {
+  margin-left: 5px;
+}
+.fortuneTools .chosen,
+.toolrow button:hover,
+.claim:hover {
+  background: #1b454a;
+  border-color: var(--gold);
+}
+.fortuneTools button:disabled {
+  opacity: 0.42;
+}
+.strip {
+  color: #abb9d5;
+  font-size: 0.88rem;
+}
+.strip .jewel {
+  width: 19px;
+  height: 19px;
+}
+.strip button,
+.tip button,
+summary {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.heroes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.heroes button,
+.catalog button {
+  border: 1px solid #7d89a966;
+  background: linear-gradient(155deg, #1d2c49, #0b0b20);
+  padding: 12px 3px;
+  border-radius: 4px;
+}
+.heroes .chosen,
+.catalog .chosen {
+  background: radial-gradient(#155165, #111930);
+  border-color: var(--gold);
+  box-shadow: inset 0 0 26px #72ede61e;
+}
+.heroes img {
+  height: clamp(85px, 16vh, 160px);
+  max-width: 92%;
+  object-fit: contain;
+  filter: drop-shadow(2px 6px 9px #000b);
+  transition: transform 0.22s;
+}
+.heroes button:hover img {
+  transform: translateY(-4px);
+}
+.heroes small {
+  font-size: 11px;
+  color: var(--aqua);
+}
+.heroes h3 {
+  font-size: clamp(14px, 1.3vw, 20px);
+}
+.starter {
+  color: #ced9ed;
+  line-height: 1.4;
+  padding: 8px 0;
+}
+.starter b {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.starter .jewel {
+  flex-shrink: 0;
+}
+#seed {
+  background: #0b0e24;
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  max-width: 148px;
+  font: inherit;
+  cursor: text;
+}
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 5px;
+  margin: 12px 0;
+}
+.catalog.library {
+  grid-template-columns: repeat(5, 1fr);
+}
+.catalog button {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 8px 1px;
+}
+.catalog .jewel,
+.unknown {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+.unknown {
+  border: 1px dashed #8493a3;
+  border-radius: 50%;
+  color: #bbc6de;
+}
+.slot[style] {
+  border-color: var(--tier, #99836888);
+}
+.slot em {
+  font: 600 11px Barlow;
+  color: var(--tier);
+  background: #07091ee6;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding: 0 3px;
+}
+.slot.chosen {
+  outline: 2px solid #ffe4a3;
+  outline-offset: 1px;
+}
+.large {
+  max-width: 270px;
+  gap: 7px;
+}
+.bag .detail {
+  justify-content: center;
+}
+.bag .chips {
+  margin-bottom: 12px;
+}
+.swaplist,
+.ledger {
+  max-height: 34vh;
+  overflow: auto;
+}
+.swapline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #ffffff25;
+  text-align: left;
+  font-size: 14px;
+}
+.swapline div {
+  flex: 1;
+}
+.odds,
+.attribs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.attribs {
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 25px;
+}
+.attribs .stat {
+  font-size: 15px;
+}
+#gold {
+  display: block;
+  margin: 0 0 15px;
+  color: var(--gold);
+}
+#pattern {
+  margin: 0 0 10px;
+  color: #87f0dc;
+}
+#left,
+#right {
+  gap: min(2.4vh, 30px);
+}
+.echo {
+  padding-top: 0;
+  border: 0;
+}
+#panel.bag {
+  padding-block: 24px;
+}
+.bag header {
+  margin-bottom: 12px;
+}
+.bag .metrics div {
+  padding: 9px 3px;
+}
+details {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.delta {
+  font-size: 13px;
+  font-style: normal;
+}
+.lowmotion *,
+.lowmotion *:before,
+.fast .fortune *,
+.fast #panel {
+  animation: none !important;
+  transition: none !important;
+}
+.lowmotion #stars {
+  display: none;
+}
+@media (max-height: 780px) {
+  #panel.fortune {
+    padding-block: 15px;
+  }
+  .face .jewel,
+  .face > .icon {
+    width: 32px;
+    height: 32px;
+  }
+  .tarot {
+    gap: 5px;
+  }
+  .fortuneBar,
+  .strip {
+    margin-top: 8px;
+  }
+  #panel .tip {
+    margin: 6px;
+  }
+  .echo p {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  #panel.fortune {
+    width: 100%;
+    padding: 20px 14px;
+  }
+  .hand {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .tarot {
+    min-height: 188px;
+    padding: 10px 6px;
+    gap: 5px;
+  }
+  .fortuneTools {
+    gap: 4px;
+  }
+  .fortuneTools button,
+  .toolrow button,
+  .claim {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .face .jewel,
+  .face > .icon {
+    width: 27px;
+    height: 27px;
+  }
+  #panel .face p {
+    font-size: 12px;
+  }
+  .face h3 {
+    font-size: 14px;
+  }
+  .fortuneBar {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .gains span {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .gains {
+    gap: 4px;
+  }
+  .heroes {
+    gap: 4px;
+  }
+  .heroes img {
+    height: 85px;
+  }
+  .heroes small {
+    letter-spacing: 0.04em;
+  }
+  .starter {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .starter span {
+    font-size: 14px;
+  }
+  .catalog:not(.library) {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .attribs {
+    gap: 3px 11px;
+  }
+  .attribs .stat {
+    font-size: 12px;
+  }
+  .catalog.library button {
+    font-size: 11px;
+  }
+  .swapline .jewel {
+    width: 26px;
+  }
+  .swapline {
+    font-size: 12px;
+  }
+  .swapline button {
+    padding: 6px;
+  }
+}
+@media (max-width: 510px) {
+  #modal {
+    padding: 6px;
+  }
+  .tarot {
+    min-height: 155px;
+  }
+  .face small {
+    letter-spacing: 0.02em;
+    font-size: 10px;
+  }
+  .face .claim {
+    font-size: 12px;
+    padding: 6px 1px;
+  }
+  .face .orbline,
+  .face strong,
+  .face .affix {
+    font-size: 11px;
+  }
+  .face h3 {
+    font-size: 13px;
+  }
+  .fortune h1 {
+    font-size: 20px;
+  }
+  .fortune header small {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+  }
+  .fortuneTools {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .fortuneTools button {
+    font-size: 12px;
+    padding: 8px 2px;
+  }
+  .strip .jewel {
+    width: 14px;
+  }
+  .strip {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .heroes h3 {
+    font-size: 13px;
+  }
+  .metrics strong {
+    font-size: 1.08rem;
+  }
+}

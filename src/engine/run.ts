@@ -12,7 +12,10 @@ import { damage, impactPower, records } from '../combat/damage'
 import { orbs, spec, type OrbId } from '../combat/orbs'
 import { Director } from '../progression/waves'
 import { Pickups } from '../progression/pickups'
-import { Level, type Reward } from '../progression/level'
+import { streams, type Streams } from '../progression/balance'
+import { direction } from '../combat/patterns'
+import { trait } from '../combat/traits'
+import { Level, type Resolution } from '../progression/level'
 import { Inventory } from '../progression/inventory'
 
 export type Phase = 'battle' | 'reward' | 'collapse' | 'victory' | 'defeat'
@@ -26,7 +29,9 @@ export class Run {
   phase: Phase = 'battle'
   player: Player
   bag: Inventory
-  level = new Level()
+  level: Level
+  children = 0
+  souls = new Map<number, { count: number; until: number }>()
   director = new Director()
   stats = records()
   shots = new Projectiles()
@@ -39,18 +44,20 @@ export class Run {
   combo = 0
   streak = 0
   freeze = 0
+  hitPauseReady = 0
   collapseTime = 0
   serial = 0
-  private rng: () => number
+  rng: Streams
   constructor(
     public fx: Feedback = silent,
-    seed = 1,
+    public seed = 1,
     public practice = false,
     hero: Hero = 'keeper',
   ) {
     this.player = new Player(hero)
-    this.bag = new Inventory(hero, practice)
-    this.rng = random(seed)
+    this.rng = streams(seed)
+    this.bag = new Inventory(hero, practice, this.rng.orbs)
+    this.level = new Level(this.player, this.bag, this.rng)
   }
   spawn = (kind: EnemyId, x: number, y: number, elite = false) => {
     if (this.enemies.length >= LIMIT.mobs) return
@@ -68,13 +75,25 @@ export class Run {
     let index = 0
     for (const orb of slots)
       if (orb) {
-        const s = spec(orb.kind, p),
+        const s = spec(orb, p),
           offset = index++ - (n - 1) / 2
-        this.shots.fire(s, p.x + offset * 9, FIELD.launch, p.angle + offset * 0.039)
+        const { x, angle } = direction(p, offset, s.radius)
+        const soul = this.souls.get(orb.id)
+        if (soul && soul.until > this.time) s.damage = Math.round(s.damage * (1 + soul.count * 0.12))
+        this.shots.fire(s, x, FIELD.launch, angle)
         if (echo) {
-          s.damage = Math.ceil(s.damage * 0.52)
+          const bonus = {
+            ...s,
+            damage: Math.ceil(s.damage * (p.hero === 'keeper' ? 0.52 : 0.38)),
+            child: true,
+          }
           for (const a of [-0.21, 0.21])
-            this.shots.fire(s, p.x, FIELD.launch, clamp(p.angle + a + offset * 0.04, -1.43, 1.43))
+            this.shots.fire(bonus, x, FIELD.launch, clamp(angle + a, -1.43, 1.43))
+        }
+        if (p.multishot > 0) {
+          const bonus = { ...s, damage: Math.ceil(s.damage * 0.48), child: true }
+          for (let i = 0; i < p.multishot; i++)
+            this.shots.fire(bonus, x, FIELD.launch, clamp(angle + [0.11, -0.11, 0.29][i], -1.43, 1.43))
         }
       }
     if (echo) {
@@ -87,6 +106,7 @@ export class Run {
   private wound = (amount: number) => {
     const p = this.player
     if (p.invulnerable > 0 || p.hp <= 0 || this.phase !== 'battle') return
+    amount = Math.max(1, Math.round((amount * 100) / (100 + p.armor * 3)))
     this.stats.received += Math.min(p.hp, amount)
     p.hp = Math.max(0, p.hp - amount)
     p.invulnerable = 1
@@ -100,12 +120,26 @@ export class Run {
       this.fx.sound('defeat')
     }
   }
-  private deal(e: Enemy, amount: number, kind: OrbId, crit = false) {
+  deal(e: Enemy, amount: number, kind: OrbId, crit = false, source = 0) {
     if (e.hp <= 0 || this.phase !== 'battle') return
     const color = orbs[kind].color
-    const actual = damage(e, amount, kind, this.stats, crit)
+    const actual = damage(
+      e,
+      amount * (1 + e.status.get('wet') + e.status.get('vulnerability')),
+      kind,
+      this.stats,
+      crit,
+    )
+    this.stats.byInstance[source] = (this.stats.byInstance[source] ?? 0) + actual
     this.fx.text(e.x, e.y - e.radius, (crit ? '✦ ' : '') + actual, crit ? '#ffde73' : color, crit)
     if (e.hp > 0) return
+    if (kind === 'soul') {
+      const old = this.souls.get(source)
+      this.souls.set(source, {
+        count: Math.min(5, 1 + (old && old.until > this.time ? old.count : 0)),
+        until: this.time + 8,
+      })
+    }
     const c = enemies[e.kind]
     this.fx.burst(e.x, e.y, c.color, e.elite ? 40 : 18)
     this.fx.sound('kill')
@@ -116,49 +150,39 @@ export class Run {
       this.fx.shake(9)
       this.fx.sound('boss')
       this.fx.burst(e.x, e.y, '#ffd56e', 85)
-    } else this.pickups.drop(e.x, e.y, c.xp * (e.elite ? 4 : 1))
+    } else {
+      this.player.gold += (e.elite ? 25 : 1) * this.player.goldGain
+      this.pickups.drop(e.x, e.y, c.xp * (e.elite ? 4 : 1))
+    }
   }
   private impact(p: Shot, e: Enemy) {
     if (this.phase !== 'battle') return
-    const { amount, crit } = impactPower(p.damage, p.crit, this.player.critPower, this.rng())
+    const { amount, crit } = impactPower(
+      p.damage * (p.kind === 'metal' ? 1 + Math.min(0.48, 0.08 * p.rebounds) : 1),
+      Math.min(0.98, p.crit + e.status.get('mark')),
+      p.critical,
+      this.rng.combat(),
+    )
     this.streak = 1.8
     this.stats.combo = Math.max(this.stats.combo, ++this.combo)
     this.stats.hits++
-    this.deal(e, amount, p.kind, crit)
+    this.deal(e, amount, p.kind, crit, p.source)
     this.fx.sound(crit ? 'crit' : 'hit')
     if (crit || p.effect === 'crush') {
       this.fx.shake(crit ? 2 : 1.1)
-      this.freeze = crit ? 0.026 : 0.012
+      if (this.time >= this.hitPauseReady) {
+        this.freeze = crit ? 0.012 : 0.006
+        this.hitPauseReady = this.time + 0.28
+      }
     }
     this.fx.burst(p.x, p.y, orbs[p.kind].color, crit ? 14 : 7)
-    e.knock = Math.min(340, e.knock + p.knock * 9 * (1 - enemies[e.kind].resist))
-    if (p.effect === 'chill' && e.kind !== 'king') e.slow = 2.5
-    if (p.effect === 'ignite') {
-      if (e.burn <= 0) e.burnTick = 0.5
-      e.burn = 2
-      e.burnDmg = Math.round(amount * 0.25)
-    }
-    if (p.effect === 'chain') {
-      let closest: Enemy | undefined,
-        dist = 164
-      for (const other of this.enemies) {
-        if (other === e || other.hp <= 0) continue
-        const d = distance(other, e)
-        if (d <= dist) {
-          dist = d
-          closest = other
-        }
-      }
-      if (closest) {
-        this.fx.bolt(e.x, e.y, closest.x, closest.y, '#fff688')
-        this.deal(closest, amount * 0.75, p.kind)
-      }
-    }
+    trait(this, p, e, amount)
   }
   private hooks: PhysicsHooks = {
     impact: (p, e) => this.impact(p, e as Enemy),
     wall: (p) => this.fx.burst(p.x, p.y, orbs[p.kind].color, 3),
     returned: (p) => {
+      if (p.child) return
       const h = this.player
       if (Math.abs(p.x - h.x) > 38) return
       h.charge = Math.min(3, h.charge + 1)
@@ -205,18 +229,43 @@ export class Run {
     wound: this.wound,
     arrow: this.shoot,
     warn: () => this.fx.sound('warn'),
-    burn: (e) => {
-      this.deal(e, e.burnDmg, 'fire')
-      this.fx.burst(e.x, e.y, '#ff7945', 4)
+    tick: (e, amount, k, id) => {
+      this.deal(e, amount, k, false, id)
+      this.fx.burst(e.x, e.y, orbs[k].color, 3)
     },
     boss: (e, dt) => this.throne.update(e, dt, this.player.x, this.bossActions),
   }
-  choose(choice: Reward) {
-    if (this.phase === 'reward' && this.level.choose(choice, this.player, this.bag)) {
+  choose(id: number, res?: Resolution) {
+    if (this.phase !== 'reward') return false
+    const level = this.level.level
+    if (!this.level.choose(id, res)) return false
+    this.fx.sound(
+      this.level.perfect
+        ? 'perfect'
+        : this.level.flash === 'upgrade'
+          ? 'upgrade'
+          : this.level.flash === 'slot'
+            ? 'unlock'
+            : 'acquire',
+    )
+    if (!this.level.active) {
       this.phase = 'battle'
-      return true
-    }
-    return false
+      this.fx.text(
+        this.player.x,
+        630,
+        this.level.perfect ? 'PERFECT' : this.level.last,
+        '#ffde84',
+        true,
+      )
+      this.fx.burst(this.player.x, 668, this.level.perfect ? '#ffe066' : '#9bffec', 19)
+    } else if (level !== this.level.level) this.levelSound()
+    return true
+  }
+  levelSound() {
+    const t = this.level.growth!.rarity
+    this.fx.sound(
+      t === 5 ? 'mythic' : t === 4 ? 'legendary' : this.level.milestone ? 'unlock' : 'level',
+    )
   }
   private advanceArrows() {
     const a = this.arrows
@@ -254,16 +303,16 @@ export class Run {
     if (this.streak <= 0) this.combo = 0
     const w = this.director,
       p = this.player
-    const event = w.update(STEP, this.enemies.length, this.spawn, this.rng)
+    const event = w.update(STEP, this.enemies.length, this.spawn, this.rng.spawn)
     if (event === 'start') {
       this.fx.banner(w.data.name, 'WAVE ' + String(w.wave).padStart(2, '0') + '  /  10')
       this.fx.sound(w.wave === 10 ? 'boss' : 'wave')
     }
     if (event === 'clear') {
-      const heal = Math.min(p.maxHP - p.hp, w.wave === 9 ? 32 : 8)
+      const heal = Math.min(p.maxHP - p.hp, w.wave === 9 ? 45 : 10)
       p.hp += heal
       this.arrows.clear()
-      this.fx.banner('Wave cleared', heal ? 'RESTORED ' + heal + ' HP' : 'THE COURT HOLDS')
+      this.fx.banner('Wave cleared', heal ? 'RESTORED ' + Math.ceil(heal) + ' HP' : 'THE COURT HOLDS')
     }
     if (p.update(STEP, input)) {
       if (w.intermission) {
@@ -277,19 +326,20 @@ export class Run {
     }
     this.advanceArrows()
     if (this.phase !== 'battle') return
+    this.children = 0
     this.shots.step(STEP, this.enemies, this.hooks)
     if (this.phase !== 'battle') return
     for (let i = this.enemies.length - 1; i >= 0; i--)
       if (this.enemies[i].hp <= 0) this.enemies.splice(i, 1)
     const xp = this.pickups.step(STEP, p)
     if (xp) {
-      this.level.xp += xp
+      this.level.grant(xp * p.xpGain)
       this.fx.burst(p.x, p.y, '#59ffe2', 9)
       this.fx.sound('xp')
     }
-    if (this.level.check(this.bag, this.rng)) {
+    if (this.level.active) {
       this.phase = 'reward'
-      this.fx.sound('level')
+      this.levelSound()
     }
   }
 }

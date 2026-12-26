@@ -3,6 +3,15 @@ import type { Sound } from '../engine/events'
 import type { Settings } from '../progression/save'
 // Synthesized one-shot cues. Values are start Hz, end Hz, decay and gain.
 const sounds: Record<Sound, [number, number, number, number, OscillatorType]> = {
+  flip: [260, 760, 0.17, 0.15, 'triangle'],
+  rare: [780, 1490, 0.32, 0.13, 'sine'],
+  legendary: [210, 1520, 0.85, 0.23, 'triangle'],
+  mythic: [90, 1780, 1.2, 0.24, 'triangle'],
+  jackpot: [1800, 410, 1.07, 0.22, 'sine'],
+  perfect: [1080, 2210, 0.56, 0.14, 'sine'],
+  upgrade: [320, 1110, 0.42, 0.16, 'triangle'],
+  acquire: [480, 990, 0.26, 0.15, 'sine'],
+  unlock: [230, 920, 0.47, 0.21, 'triangle'],
   hover: [540, 680, 0.06, 0.05, 'sine'],
   menu: [410, 820, 0.15, 0.13, 'sine'],
   fire: [540, 133, 0.13, 0.115, 'triangle'],

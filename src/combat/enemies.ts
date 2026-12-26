@@ -1,5 +1,7 @@
 import { FIELD, clamp } from '../engine/config'
 import type { Body } from './collision'
+import { Statuses } from './status'
+import { balance } from '../progression/balance'
 export const enemies = {
   imp: {
     name: 'Abyss Imp',
@@ -47,7 +49,7 @@ export const enemies = {
   },
   king: {
     name: 'The Abyss King',
-    hp: 6350,
+    hp: balance.bossHP,
     speed: 0,
     contact: 18,
     xp: 0,
@@ -62,10 +64,13 @@ export class Enemy implements Body {
   age = 0
   flash = 0
   wind = 0
-  slow = 0
-  burn = 0
-  burnTick = 0
-  burnDmg = 0
+  status: Statuses
+  get slow() {
+    return this.status.get('slow')
+  }
+  get burn() {
+    return this.status.get('burn')
+  }
   knock = 0
   aim = 0
   phase = 1
@@ -85,11 +90,14 @@ export class Enemy implements Body {
     wave: number,
     public elite = false,
   ) {
+    this.status = new Statuses(kind)
     const c = enemies[kind],
       boss = kind === 'king'
     this.size = elite ? 1.31 : 1
     this.radius = c.radius * this.size
-    this.hp = this.maxHP = boss ? c.hp : Math.round(c.hp * (1 + 0.168 * (wave - 1)) * (elite ? 3.7 : 1))
+    this.hp = this.maxHP = boss
+      ? c.hp
+      : Math.round(c.hp * balance.hpCurve[wave - 1] * (elite ? 3.7 : 1))
     this.speed = c.speed * (1 + 0.045 * (wave - 1))
     this.next = boss ? 3.5 : 0.72 + (id % 4) * 0.24
     this.y = Math.max(y, FIELD.top + this.radius)
@@ -100,30 +108,23 @@ export interface EnemyActions {
   wound: (amount: number) => void
   arrow: (enemy: Enemy, angle: number, speed: number, damage: number) => void
   warn: (e: Enemy) => void
-  burn: (e: Enemy) => void
+  tick: Parameters<Statuses['step']>[2]
   boss: (e: Enemy, dt: number) => void
 }
 export function march(e: Enemy, dt: number, px: number, actions: EnemyActions) {
   if (e.hp <= 0) return
   e.age += dt
   e.flash = Math.max(e.flash - dt, 0)
-  e.slow = Math.max(e.slow - dt, 0)
-  if (e.burn > 0) {
-    e.burn -= dt
-    e.burnTick -= dt
-    if (e.burnTick <= 0) {
-      e.burnTick += 0.5
-      actions.burn(e)
-      if (e.hp <= 0) return
-    }
-  }
+  if (e.status.active.length) e.status.step(dt, e, actions.tick)
+  if (e.hp <= 0 || e.status.has('freeze')) return
   if (e.kind === 'king') {
     actions.boss(e, dt)
     return
   }
-  const move = e.speed * dt * (e.slow > 0 ? 0.5 : 1)
+  const rooted = e.status.has('root')
+  const move = rooted ? 0 : e.speed * dt * (1 - e.slow)
   let advance = move
-  if (e.kind === 'eye') {
+  if (!rooted && e.kind === 'eye') {
     e.x += Math.cos(e.age * 2.7 + e.id) * dt * 86 + clamp(px - e.x, -100, 100) * 0.18 * dt
     advance *= 1 + 0.26 * Math.sin(e.age * 3)
   }
@@ -145,7 +146,7 @@ export function march(e: Enemy, dt: number, px: number, actions: EnemyActions) {
     }
   }
   if (e.y >= 570) e.wind = 0
-  if (e.y > 540) e.x += clamp(px - e.x, -65, 65) * dt * 0.48
+  if (!rooted && e.y > 540) e.x += clamp(px - e.x, -65, 65) * dt * 0.48
   e.x = clamp(e.x, FIELD.left + e.radius, FIELD.right - e.radius)
   e.y = Math.max(FIELD.top + e.radius, e.y + advance - e.knock * dt)
   e.knock *= Math.exp(-dt * 9)

@@ -6,5 +6,5 @@ export default {
     cssCodeSplit: false,
     chunkSizeWarningLimit: 5000,
   },
-  test: { include: ['tests/**/*.test.ts'] },
+  test: { testTimeout: 30000, include: ['tests/**/*.test.ts'] },
 }

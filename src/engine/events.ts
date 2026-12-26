@@ -1,4 +1,13 @@
 export type Sound =
+  | 'mythic'
+  | 'legendary'
+  | 'unlock'
+  | 'acquire'
+  | 'upgrade'
+  | 'perfect'
+  | 'flip'
+  | 'rare'
+  | 'jackpot'
   | 'menu'
   | 'hover'
   | 'fire'

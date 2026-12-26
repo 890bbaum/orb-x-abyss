@@ -6,7 +6,7 @@ import { spec, type OrbId } from '../src/combat/orbs'
 import { Enemy } from '../src/combat/enemies'
 import { Inventory } from '../src/progression/inventory'
 import { restore, defaults } from '../src/progression/save'
-import type { Reward } from '../src/progression/level'
+import { makeOrb } from '../src/combat/orbs'
 
 const step = (r: Run, n = 1) => {
   const s = controls(false)
@@ -57,17 +57,17 @@ describe('orb effects and progress', () => {
   it('protects slot locks and preserves uniqueness during swaps', () => {
     const inv = new Inventory()
     expect(inv.slots).toHaveLength(10)
-    expect(inv.equip('fire', 1)).toBe(false)
-    inv.unlock('fire')
-    expect(inv.equip('fire', 3)).toBe(false)
-    expect(inv.equip('fire', 0)).toBe(true)
+    expect(inv.insert(makeOrb('fire', 1), 1)).toBe(false)
+    inv.insert(makeOrb('fire', 2), 1)
+    expect(inv.move(1, 3)).toBe(false)
+    expect(inv.move(1, 0)).toBe(true)
     expect(inv.slots[1]?.kind).toBe('arcane')
     expect(inv.slots[0]?.kind).toBe('fire')
   })
   it('fires equipped orbs in one volley and consumes charged echo', () => {
     const r = new Run()
-    r.bag.unlock('stone')
-    r.bag.unlock('fire')
+    r.bag.insert(makeOrb('stone', 2), 1)
+    r.bag.insert(makeOrb('fire', 3), 2)
     r.player.charge = 3
     r.step(controls())
     expect(r.shots.active.length).toBe(9)
@@ -82,8 +82,10 @@ describe('orb effects and progress', () => {
     const time = r.time
     step(r, 35)
     expect(r.time).toBe(time)
-    expect(r.choose('arcane')).toBe(false)
-    expect(r.choose(r.level.choices[0])).toBe(true)
+    const c = r.level.hand.find((c) => c.orb)!
+    expect(r.choose(c.id)).toBe(false)
+    r.level.reveal(c.id)
+    expect(r.choose(c.id, { mode: 'equip', index: 1 })).toBe(true)
     expect(r.level.xp).toBe(3)
     expect(r.bag.slots[1]).toBeTruthy()
   })
@@ -120,18 +122,17 @@ describe('complete runs', () => {
       types = new Set<string>(),
       attacks = new Set<string>()
     let goal = 300
-    for (let i = 1; i < 120 * 850 && r.phase !== 'victory' && r.phase !== 'defeat'; i++) {
+    for (let i = 1; i < 120 * 1400 && r.phase !== 'victory' && r.phase !== 'defeat'; i++) {
       if (r.phase === 'reward') {
-        const priority = [
-          ...(r.player.hp < 65 ? ['hp'] : []),
-          ...(r.bag.available.length < 3 ? ['lightning', 'fire', 'stone', 'ice'] : []),
-          'damage',
-          'rate',
-          'speed',
-          'bounce',
-          'hp',
-        ] as Reward[]
-        r.choose(priority.find((a) => r.level.choices.includes(a)) ?? r.level.choices[0])
+        const cards = r.level.hand.slice(0, 3)
+        cards.forEach((c) => r.level.reveal(c.id))
+        const c =
+          (r.bag.free >= 0 ? cards.find((c) => c.orb) : undefined) ??
+          cards.find((c) => c.type === 'upgrade') ??
+          cards.find((c) => c.stat) ??
+          cards[0]
+        if (!r.choose(c.id))
+          r.choose(c.id, r.bag.free < 0 ? { mode: 'cash' } : { mode: 'equip', index: r.bag.free })
       }
       if (i % 25 === 0) {
         const target = r.enemies.slice().sort((a, b) => b.y - a.y)[0]
@@ -155,8 +156,8 @@ describe('complete runs', () => {
     expect(attacks.size).toBe(3)
     expect(r.phase).toBe('victory')
     expect(r.director.complete).toBe(10)
-    expect(r.time).toBeGreaterThan(480)
-    expect(r.time).toBeLessThan(720)
+    expect(r.time).toBeGreaterThan(880)
+    expect(r.time).toBeLessThan(1250)
     expect(Object.values(r.stats.byOrb).reduce((a, b) => a + b, 0)).toBe(r.stats.damage)
   })
 })

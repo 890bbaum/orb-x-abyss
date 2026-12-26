@@ -15,7 +15,7 @@ export class Pickups extends Pool<Shard> {
     if (s) Object.assign(s, { x, y, value, age: 0, vx: Math.sin(x) * 45, vy: -52 })
     else this.active[0].value += value
   }
-  step(dt: number, player: Point) {
+  step(dt: number, player: Point & { radiusBonus?: number }) {
     let gained = 0
     for (let i = this.active.length - 1; i >= 0; i--) {
       const s = this.active[i]
@@ -28,7 +28,7 @@ export class Pickups extends Pool<Shard> {
         this.release(i)
         continue
       }
-      if (s.age > 0.36 || len < 125) {
+      if (s.age > 0.36 || len < (player.radiusBonus ?? 125)) {
         const speed = Math.min(1100, 300 + s.age * 510)
         s.vx = (x / len) * speed
         s.vy = (y / len) * speed

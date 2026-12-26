@@ -1,4 +1,4 @@
-import type { OrbId } from './orbs'
+import { orbIds, type OrbId } from './orbs'
 import type { Enemy } from './enemies'
 export function records() {
   return {
@@ -9,7 +9,8 @@ export function records() {
     hits: 0,
     combo: 0,
     catches: 0,
-    byOrb: { arcane: 0, fire: 0, ice: 0, lightning: 0, stone: 0 },
+    byOrb: Object.fromEntries(orbIds.map((k) => [k, 0])) as Record<OrbId, number>,
+    byInstance: {} as Record<number, number>,
   }
 }
 export type Records = ReturnType<typeof records>

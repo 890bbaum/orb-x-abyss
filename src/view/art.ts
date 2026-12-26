@@ -1,3 +1,5 @@
+import gambler from '../../assets/sprites/gambler.webp'
+import berserker from '../../assets/sprites/berserker.webp'
 import keeper from '../../assets/sprites/keeper.webp'
 import imp from '../../assets/sprites/imp.webp'
 import eye from '../../assets/sprites/eye.webp'
@@ -6,7 +8,7 @@ import guardian from '../../assets/sprites/guardian.webp'
 import king from '../../assets/sprites/king.webp'
 import court from '../../assets/world/court.webp'
 import { orbs, type OrbId } from '../combat/orbs'
-export const urls = { keeper, imp, eye, ranger, guardian, king, court }
+export const urls = { keeper, gambler, berserker, imp, eye, ranger, guardian, king, court }
 export type Sprite = keyof typeof urls
 export const images = {} as Record<Sprite, HTMLImageElement>
 export async function preload() {
@@ -45,7 +47,7 @@ const paths: Record<string, string> = {
 }
 export const icon = (name: string) =>
   `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name] || paths.heart}"/></svg>`
-export const logo = `<svg viewBox="0 0 600 205" role="img" aria-label="Orb x Abyss — The Foundation" class="wordmark">
+export const logo = `<svg viewBox="0 0 600 205" role="img" aria-label="Orb x Abyss — Fate &amp; Fortune" class="wordmark">
 <defs>
  <linearGradient id="gold" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff5c8"/><stop offset=".38" stop-color="#ffebb2"/><stop offset=".54" stop-color="#eabf77"/><stop offset=".78" stop-color="#c8914c"/><stop offset="1" stop-color="#ffe2a3"/></linearGradient>
  <radialGradient id="gem"><stop stop-color="#eaffff"/><stop offset=".4" stop-color="#63fff4"/><stop offset="1" stop-color="#14789a"/></radialGradient>
@@ -64,9 +66,24 @@ export const logo = `<svg viewBox="0 0 600 205" role="img" aria-label="Orb x Aby
 <path d="M224 88 250 109 276 88 256 115 276 142 250 121 224 142 244 115Z" fill="url(#gem)" stroke="#affff2"/>
 <path d="M249 98l3 15 14 2-14 2-3 15-2-15-14-2 14-2Z" fill="#fffddd"/>
 <path d="M17 183H138l9-4 8 4-8 4-9-4m445 0H462l-9-4-8 4 8 4 9-4" stroke="#e1bb73" fill="none"/>
-<text x="303" y="190" font-family="Cinzel,serif" font-size="18" font-weight="600" letter-spacing="5" text-anchor="middle" fill="#ffe2ac">THE FOUNDATION</text>
+<text x="303" y="190" font-family="Cinzel,serif" font-size="18" font-weight="600" letter-spacing="5" text-anchor="middle" fill="#ffe2ac">FATE &amp; FORTUNE</text>
 </svg>`
 const sigils: Record<OrbId, string> = {
+  poison: 'M10 6h12v3h-2v5l5 8-3 3H10l-3-3 5-8V9h-2zm4 4v6h4v-6Z',
+  blood: 'M16 5Q12 11 9 16Q6 26 16 26Q25 26 23 16Z',
+  void: 'M25 14Q20 4 11 9Q1 17 12 24Q22 28 24 18Q19 24 13 19Q9 12 18 12Z',
+  water: 'M6 17Q10 10 16 15T26 14V19Q22 24 16 20T6 21Z',
+  wind: 'M5 11H17Q21 5 24 10T19 15H5ZM7 18H20L16 22H7Z',
+  bomb: 'M16 11a7 7 0 1 1-1 0L18 6H24V9H20V12Z',
+  crystal: 'M16 4 23 12 16 28 9 12ZM16 9 13 13 16 19Z',
+  shadow: 'M21 7Q5 6 8 19Q13 30 25 19Q8 23 21 7Z',
+  light: 'M14 5H18V13H25V17H18V26H14V17H7V13H14Z',
+  nature: 'M24 7Q3 7 10 21L19 12 12 24Q24 24 24 7Z',
+  metal: 'M8 9H24V13H19V20H23V24H9V20H13V13H8Z',
+  soul: 'M7 23V15Q16 0 25 15V24L20 21 16 25 12 21ZM11 14V18H14V14ZM18 14V18H21V14Z',
+  frost: 'M5 12H27L22 22 17 14 12 26 9 17Z',
+  plasma: 'M8 7H12L18 15 24 7 20 17 24 25H20L14 17 8 24 12 14Z',
+  echo: 'M7 9 14 16 7 23H12L19 16 12 9ZM16 9 23 16 16 23H20L27 16 20 9Z',
   arcane: 'M16 5 18 13 26 16 18 19 16 27 13 19 6 16 13 13Z',
   fire: 'M16 5 20 13 22 11 23 19 18 25 12 24 9 19 11 12 13 16Z',
   ice: 'M14 6H18V13L24 9 26 12 20 16 26 20 24 23 18 19V26H14V19L8 23 6 20 12 16 6 12 8 9 14 13Z',

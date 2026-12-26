@@ -1,52 +1,57 @@
-# ORB × ABYSS · 0.1.0
+# ORB × ABYSS · 0.2.0
 
-**The Foundation** is a single-player action roguelite set in the Eclipse Court. You command the Orbkeeper. Break nine advancing formations, then defeat the two-phase Abyss King in wave ten.
+**Fate & Fortune** is a single-player action roguelite built on The Foundation. Defend the Eclipse Court for nine waves, then break the Abyss King's crown. Each level gives automatic growth and a choice of hidden rewards. A well-aimed bank shot can hit several enemies on the way back.
 
-## Play
+## Start playing
 
-Open `dist/ORB-x-ABYSS-0.1.html` in a recent desktop browser. The standalone release includes the art, fonts, sound and code. Use a standard browser window with JavaScript enabled. A file previewer may show a blank page. On mobile, serving the production build over HTTP is more reliable.
+Open **dist/ORB-x-ABYSS-0.2.html** in a recent desktop browser with JavaScript enabled. The downloadable archive includes this self-contained build with all art, sound and fonts. A file previewer may block JavaScript. For mobile play, serve the contents of `dist` over HTTP and open the server address in your browser.
 
-Choose **Start Run** to begin with Arcane. All equipped orbs fire together. Aim at a pack's flank to bounce between targets. Slide the cyan rail beneath returning shots. Every three catches turn your next volley into a three-way Echo. Each extra stream deals 52% of the normal projectile's damage, rounded up.
+Choose **Start Run** or use **Character Selection** to select a hero and optionally enter a decimal seed. Leave the field empty for a new random seed each run. A complete run takes roughly 15–17 minutes of combat in our automated tests, plus any time spent on decisions.
 
-Enemies damage you by touching the mage or breaching the lower wall. Leave a red lane before its circle closes. Dashed red paths show where a volley will travel. Collecting XP is automatic. Defeating a wave restores up to 8 HP, or up to 32 before the boss. The run clock stops during choices, menus and the final collapse.
+| Hero          | Starting orb | How to play                                                                                                            |
+| ------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| The Orbkeeper | Arcane       | Catch returns on the cyan rail. Your two Echo side shots each deal 52% damage.                                         |
+| The Gambler   | Light        | Use 18 starting Luck and an additional reveal to find stronger rewards. Light enhances critical hits.                  |
+| The Berserker | Blood        | Trade defense for fast volleys. Below 40% HP your base shot damage increases by 38%. Blood heals on a shared cooldown. |
 
-| Action | Controls |
-| --- | --- |
-| Move | A / D, left / right arrows |
-| Aim | Mouse, Q / E to turn, W to reset |
-| Manual fire | Left click or Space, hold to repeat |
-| Toggle automatic fire | F or the HUD button |
-| Inventory | I or click an open slot |
-| Level-up choice | Click or 1 / 2 / 3 |
-| Pause and resume | Esc or P |
-| Performance overlay | Backquote or Settings |
+| Action                  | Controls                                                      |
+| ----------------------- | ------------------------------------------------------------- |
+| Move                    | A / D or left / right arrows                                  |
+| Aim                     | Mouse or Q / E, W centers the aim                             |
+| Fire manually           | Hold left click or Space                                      |
+| Switch automatic fire   | F or the HUD button                                           |
+| Open inventory          | I or select an unlocked slot                                  |
+| Reveal a reward         | Click the back or press 1 through 5, plus 6 for an extra card |
+| Choose a reward         | Select the button on a revealed card                          |
+| Pause and resume        | Esc or P                                                      |
+| Switch spread and focus | HUD or Pause → Attributes & pattern                           |
+| Toggle diagnostics      | Backquote or Settings                                         |
 
-On touch devices, drag over the arena to aim. Hold the arrows below the field to move. Automatic fire starts enabled. Sound begins after an interaction.
+On touchscreens hold the movement arrows and drag across the field to aim. Automatic fire starts enabled. Audio starts after interaction. Adjust music and effects independently, reduce screen motion or particles, hide damage numbers and speed up reward animations in Settings.
 
-## Try different builds
+### Survive the descent
 
-Use **Orb Compendium → Practice with all orbs**. Select one of the first three slots, inspect an orb and press Equip. Select another slot to repeat. Picking an orb already in a different slot swaps them. Practice does not affect records. In a normal run, choosing an orb at level-up fills the first free slot or adds it to the available set for manual swapping. The other seven slots are locked for this release.
+- Line up with three returning primary shots to split the next volley. Use Spread against groups and Focus against the King. Dodge telegraphed arrows and leave marked lanes before they detonate.
+- XP travels to you. Every level rolls permanent growth for this run, then pauses play for five pre-generated cards. Reveal up to three and keep one. You can decide early. Open **Odds & rules** to inspect your chances and tools.
+- An orb's frame, quality and level belong to that instance. The card frame describes the reward. A higher-tier new-orb card adds gold even when its orb is Common.
+- Spend gold on rerolls after using the two free charges. Vision shows a category. Banish replaces one revealed reward and removes its key from future rolls. Extra Card, Extra Reveal and Double Pick affect the current selection.
+- Three slots open immediately. Unlock up to ten through levels or rewards. A duplicate can raise a matching orb by one level or occupy its own slot. At capacity, compare candidates, confirm a replacement or take gold. An orb at level five reads MAX.
+- Open **Orb Compendium → Practice with all orbs** to test combinations without changing records. Choose an open slot, select an orb and equip it. Confirm any replacement.
 
-| Orb | Base damage | Speed | Rebounds | Trait |
-| --- | ---: | ---: | ---: | --- |
-| Arcane | 10 | 540 | 8 | Long rebound budget |
-| Fire | 10 | 510 | 5 | Four half-second burn ticks, refreshed on impact |
-| Ice | 9 | 550 | 6 | Halves advance for 2.5 seconds, except the King |
-| Lightning | 9 | 745 | 5 | Chains to one neighbor within 164 units |
-| Stone | 16 | 410 | 4 | Large hit radius, high damage and push |
+### Saves
 
-Statistics track finished normal runs in browser local storage. Abandoning a run discards its state. This build uses its own save key and does not migrate or overwrite records from other versions. Use a consistent hosted origin for long-term saves.
+Use the same browser profile and hosted origin for continuity. Version 0.2 reads prior Foundation totals and preferences and writes a separate schema-2 save. Browsers can isolate local files by path, so a newly downloaded HTML file may not see an older file's storage. Discoveries persist during regular play. Completed runs update records on victory or defeat. Closing the page ends an unfinished run. There is no cloud sync or mid-run restore.
 
-## Develop and verify
+## Build and verify
 
-Use Node.js 22.12 or later and npm. From this directory run the following commands.
+Use Node.js 22.12 or newer and npm. From the project root run
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. After editing, run the checks and build.
+Open the address printed by Vite. To test, compile and serve production files run
 
 ```sh
 npm test
@@ -54,23 +59,22 @@ npm run build
 npm run preview
 ```
 
-The build produces a hosted entry point at `dist/index.html` with its `assets` directory and a separate standalone HTML file. The source checkout generates both with the build command. The downloadable release archive also contains prebuilt output.
+The build type-checks the source, bundles a hosted entry point at `dist/index.html` with `dist/assets` and produces the standalone HTML. Deploy the entire hosted directory together. The repository excludes generated output. The release ZIP includes it.
 
-For browser QA, install a Chromium binary with `npx playwright-core install chromium` or set the CHROMIUM environment variable to an existing executable. Run these commands after building.
+Browser checks require Chromium. Install it via `npx playwright-core install chromium` or set the `CHROMIUM` environment variable to an existing executable. After building, run
 
 ```sh
 npm run playtest
 npm run bench
+node scripts/simulate.mjs
 ```
 
-Set SCREENSHOTS=1 to keep QA captures locally under .playtest. Set PHYSICS_ONLY=1 for the simulation benchmark without a browser. On Windows PowerShell, an example setting is `$env:CHROMIUM = 'C:\Program Files\Google\Chrome\Application\chrome.exe'`.
+For the additional wave-nine measurement, set `DENSE=1` when launching the browser checks. Set `SCREENSHOTS=1` to capture review frames under `.playtest`. See the [QA report](docs/PLAYTEST.md) for reproduction details, hardware, measured performance and known limitations.
 
-## Project notes
+## Project guide
 
-- [Systems and extension points](docs/ARCHITECTURE.md)
-- [Playtest, performance and known issues](docs/PLAYTEST.md)
-- [Version history](CHANGELOG.md)
-- [Recommended 0.2 plan](docs/ROADMAP.md)
-- [Artwork and audio](assets/README.md)
-
-The Foundation is a standalone 0.1 branch. The existing main branch is a separate, later project line. Keep releases and save formats independent unless deliberately porting a change.
+- [Changelog](CHANGELOG.md)
+- [Design and module boundaries](docs/ARCHITECTURE.md)
+- [Progression math and balance tables](docs/PROGRESSION.md)
+- [Artwork, audio and font credits](assets/README.md)
+- [Recommended 0.3 work](docs/ROADMAP.md)

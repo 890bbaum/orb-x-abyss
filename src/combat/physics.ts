@@ -3,6 +3,10 @@ import { Pool } from '../engine/pool'
 import { type Body, contact, confine, firstContact, reflect } from './collision'
 import type { OrbId, Effect } from './orbs'
 export interface ShotSpec {
+  source: number
+  critical: number
+  potency: number
+  child: boolean
   kind: OrbId
   damage: number
   speed: number
@@ -22,6 +26,8 @@ export interface Shot extends Point, ShotSpec {
   locks: Map<number, number>
   trail: Float32Array
   cursor: number
+  impacts: number
+  rebounds: number
 }
 export interface PhysicsHooks {
   impact: (p: Shot, b: Body) => void
@@ -52,6 +58,8 @@ export class Projectiles extends Pool<Shot> {
     confine(p, p.radius)
     p.locks.clear()
     p.cursor = 0
+    p.impacts = 0
+    p.rebounds = 0
     for (let i = 0; i < p.trail.length; i += 2) {
       p.trail[i] = p.x
       p.trail[i + 1] = p.y
@@ -96,7 +104,8 @@ export class Projectiles extends Pool<Shot> {
         return false
       }
       if (h.body) {
-        p.locks.set(h.body.id, 0.065)
+        p.locks.set(h.body.id, 0.02)
+        p.impacts++
         hooks.impact(p, h.body)
         if (p.pierce > 0) {
           p.pierce--
@@ -104,6 +113,7 @@ export class Projectiles extends Pool<Shot> {
         }
       } else hooks.wall(p)
       if (p.bounces-- <= 0) return false
+      p.rebounds++
       reflect(p, h)
       p.x += 0.025 * h.nx
       p.y += 0.025 * h.ny

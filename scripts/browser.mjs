@@ -6,7 +6,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || undefined,
   headless: true,
 })
-const url = pathToFileURL('dist/ORB-x-ABYSS-0.1.html').href + '?telemetry=1'
+const url = pathToFileURL('dist/ORB-x-ABYSS-0.2.html').href + '?telemetry=1'
 const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
 const errors = []
 page.on('pageerror', (err) => errors.push(err.message))
@@ -30,7 +30,7 @@ const open = async () => {
   await page.goto(url)
   await page.waitForSelector('#loading', { state: 'hidden', timeout: 6000 })
 }
-const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('orb-x-abyss:foundation:1')))
+const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('orb-x-abyss:fortune:2')))
 try {
   await open()
   console.log('Browser', browser.version())
@@ -78,12 +78,13 @@ try {
   await click('leave')
   await click('home')
   await click('book')
-  await click('inspect-ice')
+  await click('inspect-arcane')
   await click('practice')
   for (const [i, id] of ['fire', 'ice', 'lightning', 'stone'].entries()) {
     await click('slot-' + (1 + (i % 2)))
-    await click('inspect-' + id)
+    await click('sample-' + id)
     await click('equip')
+    if (i > 1) await click('install')
     assert.equal((await state()).orbs[1 + (i % 2)], id)
   }
   await screen('inventory')
@@ -96,12 +97,13 @@ try {
   await page.addInitScript(() => {
     let pending = [],
       t = 10
+    window.nativeFrame = window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (f) => pending.push(f)
-    window.tick = (count = 1) => {
+    window.tick = (count = 1, elapsed = 100) => {
       while (count--) {
         const a = pending
         pending = []
-        t += 100
+        t += elapsed
         for (const f of a) f(t)
       }
     }
@@ -131,116 +133,269 @@ try {
   assert.equal((await settings()).runs, 1)
   await screen('defeat')
   console.log('Defeat at', end.t, 'wave', end.wave)
-  await page.waitForTimeout(500) // Let the arena finish its entrance before sampling pointer coordinates.
-  await page.evaluate(() => {
-    // Fix only the launch seed for reproducibility. Gameplay and rewards use the normal PRNG.
-    const saved = Math.random
-    Math.random = () => 1 / 4294967296
-    document.querySelector('#panel [data-action=again]').click()
-    Math.random = saved
-  })
-  await page.evaluate(() => {
-    if (!JSON.parse(localStorage.getItem('orb-x-abyss:foundation:1')).settings.automatic)
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))
-    window.pilot = { waves: [], types: [], bossPhases: [], attacks: [], blessings: [], step: 0 }
-    const pilot = window.pilot,
-      field = document.querySelector('#field')
-    const remember = (arr, x) => {
-      if (!arr.includes(x)) arr.push(x)
-    }
-    window.drive = () => {
-      for (let i = 0; i < 80; i++) {
-        const st = window.courtSnapshot
-        if (st.scene === 'result') return st.phase
-        if (st.scene === 'reward') {
-          const opts = [
-            ...(st.hp < 75 ? ['hp'] : []),
-            ...(st.orbs.filter(Boolean).length < 3 ? ['lightning', 'fire', 'ice', 'stone'] : []),
-            'damage',
-            'rate',
-            'speed',
-            'bounce',
-            'hp',
-            'lightning',
-            'fire',
-            'ice',
-            'stone',
-          ]
-          const best = opts.find((o) => document.querySelector('[data-action="reward-' + o + '"]'))
-          document.querySelector('[data-action="reward-' + best + '"]').click()
-          pilot.blessings.push(best)
-        }
-        remember(pilot.waves, st.wave)
-        for (const e of st.enemies) {
-          remember(pilot.types, e.kind)
-          if (e.kind === 'king') {
-            remember(pilot.bossPhases, e.phase)
-            if (e.wind > 0) remember(pilot.attacks, st.attack)
-          }
-        }
-        const target = st.enemies.sort((a, b) => b.y - a.y)[0]
-        if (target) {
-          const box = field.getBoundingClientRect()
-          field.dispatchEvent(
-            new PointerEvent('pointermove', {
-              clientX: box.left + box.width * (target.x / 600),
-              clientY: box.top + box.height * (target.y / 800),
-            }),
-          )
-        }
-        const goal = 300 + 185 * Math.sin(st.t * 0.86)
-        for (const code of ['KeyD', 'KeyA']) {
-          const pressed = code === 'KeyD' ? goal > st.x + 5 : goal < st.x - 5
-          window.dispatchEvent(new KeyboardEvent(pressed ? 'keydown' : 'keyup', { code }))
-        }
-        window.tick()
-        pilot.step++
-      }
-      return ''
-    }
-  })
-  let captured = new Set()
-  for (let n = 0; n < 100; n++) {
-    const finished = await page.evaluate(() => window.drive())
-    const current = await state()
-    if (!captured.has(current.wave)) {
-      captured.add(current.wave)
-      console.log('Wave', current.wave, Math.round(current.t), 's', current.hp, 'HP')
-    }
-    if (
-      [3, 5, 8, 10].includes(current.wave) &&
-      !captured.has('shot' + current.wave) &&
-      current.enemies.length
-    ) {
-      await screen('wave' + current.wave)
-      captured.add('shot' + current.wave)
-    }
-    if (finished) break
-  }
-  end = await state()
-  const pilot = await page.evaluate(() => window.pilot)
-  console.log(
-    JSON.stringify({
-      pilot,
-      result: end.phase,
-      time: end.t,
-      hp: end.hp,
-      level: end.level,
-      stats: end.stats,
-    }),
-  )
-  assert.equal(end.phase, 'victory')
-  assert.equal(pilot.waves.length, 10)
-  assert.equal(pilot.types.length, 5)
-  assert.deepEqual(pilot.bossPhases, [1, 2])
-  assert.equal(pilot.attacks.length, 3)
-  assert.ok(end.level > 5 && end.stats.hits > 100 && end.stats.crits > 0)
-  assert.equal((await settings()).wins, 1)
-  assert.equal((await settings()).runs, 2)
-  await screen('victory')
+
   await enter('#panel [data-action=home]')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  for (const hero of (process.env.HEROES || 'keeper,gambler,berserker').split(',')) {
+    await enter('#links [data-action=hero]')
+    await enter('[data-action=select-' + hero + ']')
+    await screen('heroes-' + hero)
+    await page.evaluate((seed) => {
+      const field = document.querySelector('#seed')
+      field.value = seed
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+      document.querySelector('#panel [data-action=start]').click()
+      if (!JSON.parse(localStorage.getItem('orb-x-abyss:fortune:2')).settings.automatic)
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))
+    }, process.env.SEED || '1')
+    await page.waitForTimeout(540)
+    assert.equal((await state()).hero, hero)
+    await page.evaluate(() => {
+      const field = document.querySelector('#field'),
+        box = field.getBoundingClientRect()
+      window.pilot = {
+        waves: [],
+        types: [],
+        bossPhases: [],
+        attacks: [],
+        blessings: [],
+        peak: 0,
+        levels: 0,
+        step: 0,
+      }
+      const pilot = window.pilot,
+        remember = (a, v) => {
+          if (!a.includes(v)) a.push(v)
+        }
+      const action = (name) => {
+        const el = document.querySelector('#panel [data-action="' + name + '"]')
+        if (!el) throw Error('Missing ' + name)
+        el.click()
+      }
+      window.drive = () => {
+        for (let i = 0; i < 60; i++) {
+          const st = window.courtSnapshot
+          if (st.scene === 'result') return st.phase
+          if (st.scene === 'reward') {
+            if (st.level === 2 && !pilot.levels) {
+              pilot.levels++
+              return 'hidden'
+            }
+            for (const c of st.hand.slice(0, 3)) if (!c.type) action('flip-' + c.id)
+            if (st.level === 2 && pilot.levels === 1) {
+              pilot.levels++
+              return 'revealed'
+            }
+            const pool = window.courtSnapshot.hand.filter((c) => c.type)
+            const score = (c) =>
+              (c.type === 'jackpot' ? 500 : 0) +
+              (c.type === 'orb' && st.orbs.filter(Boolean).length < st.slots ? 100 : 0) +
+              (c.type === 'upgrade' ? 55 : 0) +
+              (c.type === 'stat' ? 40 : 0) +
+              c.rarity * 4
+            const c = pool.sort((a, b) => score(b) - score(a))[0]
+            pilot.blessings.push(c.key)
+            action('take-' + c.id)
+            const extra = document.querySelector(
+              '#panel [data-action=addorb],#panel [data-action^="merge-"],#panel [data-action=salvage]',
+            )
+            if (extra) extra.click()
+          }
+          remember(pilot.waves, st.wave)
+          pilot.peak = Math.max(pilot.peak, st.shots)
+          for (const e of st.enemies) {
+            remember(pilot.types, e.kind)
+            if (e.kind === 'king') {
+              remember(pilot.bossPhases, e.phase)
+              if (e.wind > 0) remember(pilot.attacks, st.attack)
+            }
+          }
+          const target = st.enemies.sort((a, b) => b.y - a.y)[0]
+          if (target)
+            field.dispatchEvent(
+              new PointerEvent('pointermove', {
+                clientX: box.left + box.width * (target.x / 600),
+                clientY: box.top + box.height * (target.y / 800),
+              }),
+            )
+          let goal = 300 + 185 * Math.sin(st.t * 0.86)
+          if (st.attack === 'rift' && st.enemies.some((e) => e.kind === 'king' && e.wind > 0)) {
+            const opts = [80, 170, 260, 350, 440, 520].filter((x) =>
+              st.markers.every((t) => Math.abs(t - x) > 75),
+            )
+            goal = opts.sort((a, b) => Math.abs(a - st.x) - Math.abs(b - st.x))[0] ?? goal
+          }
+          for (const code of ['KeyD', 'KeyA']) {
+            const pressed = code === 'KeyD' ? goal > st.x + 6 : goal < st.x - 6
+            window.dispatchEvent(new KeyboardEvent(pressed ? 'keydown' : 'keyup', { code }))
+          }
+          window.tick()
+          pilot.step++
+        }
+        return ''
+      }
+    })
+    if (hero === 'keeper') {
+      const first = await page.evaluate(() => {
+        let state = ''
+        for (let i = 0; i < 40 && !state; i++) state = window.drive()
+        return state
+      })
+      assert.equal(first, 'hidden')
+      await page.setViewportSize({ width: 390, height: 844 })
+      await screen('mobile-fate')
+      assert.ok(
+        await page.evaluate(
+          () =>
+            document.querySelector('#panel').scrollWidth <=
+            document.querySelector('#panel').clientWidth + 2,
+        ),
+      )
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.evaluate(() => {
+        const ui = (key) => {
+          const btn = document.querySelector('#panel [data-action="' + key + '"]')
+          if (!btn || btn.disabled) throw Error('Unavailable ' + key)
+          btn.click()
+        }
+        const snap = () => window.courtSnapshot
+        const old = snap().hand[0].id
+        ui('tool-extra')
+        ui('tool-reveal')
+        ui('tool-reroll')
+        const cards = snap().hand
+        if (cards.length !== 6 || cards[0].id === old) throw Error('Reroll failed')
+        ui('tool-vision')
+        ui('vision-' + cards[0].id)
+        if (!document.querySelectorAll('.reverse').length) throw Error('Vision exposed hand')
+        ui('flip-' + cards[0].id)
+        ui('tool-banish')
+        ui('ban-' + cards[0].id)
+        if (snap().hand[0].id === cards[0].id) throw Error('Banish failed')
+        for (const c of snap().hand.slice(0, 4)) ui('flip-' + c.id)
+        if (document.querySelectorAll('.face').length !== 4) throw Error('Extra reveal failed')
+        ui('odds')
+        ui('canceltool')
+        ui('tool-double')
+        for (const c of snap().hand.slice(0, 2)) {
+          ui('take-' + c.id)
+          document.querySelector('#panel [data-action=salvage]')?.click()
+        }
+        if (snap().scene !== 'game') throw Error('Double pick failed')
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
+        ui('restart')
+        ui('again')
+        Object.assign(window.pilot, {
+          waves: [],
+          types: [],
+          bossPhases: [],
+          attacks: [],
+          blessings: [],
+          peak: 0,
+          levels: 0,
+          step: 0,
+        })
+      })
+      console.log(
+        'Mobile hand, extra card, reveal, reroll, Vision, Banish, odds and Double Pick passed',
+      )
+    }
+    let last = 0,
+      measured = false
+    for (let n = 0; n < 240; n++) {
+      const finished = await page.evaluate(() => window.drive())
+      const current = await state()
+      if (finished === 'hidden' || finished === 'revealed') {
+        await screen(finished + '-' + hero)
+        continue
+      }
+      if (
+        process.env.DENSE &&
+        !measured &&
+        current.scene === 'game' &&
+        current.wave === 9 &&
+        current.shots >= 75
+      ) {
+        measured = true
+        const metrics = await page.evaluate(
+          () =>
+            new Promise((resolve) => {
+              const times = []
+              let start = 0,
+                last = 0,
+                peak = 0,
+                total = 0
+              function sample(now) {
+                if (!start) start = now
+                if (last) {
+                  times.push(now - last)
+                  window.tick(1, now - last)
+                  const s = window.courtSnapshot
+                  total += s.shots
+                  peak = Math.max(s.shots, peak)
+                  if (now - start >= 6000 || s.scene !== 'game') {
+                    times.sort((a, b) => a - b)
+                    resolve({
+                      frames: times.length,
+                      ms: now - start,
+                      fps: (1000 * times.length) / (now - start),
+                      p95: times[Math.floor(times.length * 0.95)],
+                      meanShots: total / times.length,
+                      peak,
+                    })
+                    return
+                  }
+                }
+                last = now
+                window.nativeFrame(sample)
+              }
+              window.nativeFrame(sample)
+            }),
+        )
+        console.log('Dense RAF', JSON.stringify(metrics))
+      }
+      if (current.wave !== last) {
+        last = current.wave
+        console.log(
+          hero,
+          'wave',
+          last,
+          Math.round(current.t),
+          current.level,
+          current.hp.toFixed(1),
+          current.slots,
+        )
+        if ([5, 9, 10].includes(last)) await screen('wave' + last + '-' + hero)
+      }
+      if (finished) break
+    }
+    end = await state()
+    const pilot = await page.evaluate(() => window.pilot)
+    console.log(
+      JSON.stringify({
+        hero,
+        pilot,
+        result: end.phase,
+        time: end.t,
+        hp: end.hp,
+        level: end.level,
+        slots: end.slots,
+        stats: end.stats,
+      }),
+    )
+    assert.equal(pilot.waves.length, 10)
+    assert.equal(pilot.types.length, 5)
+    assert.deepEqual(pilot.bossPhases, [1, 2])
+    assert.ok(end.level > 15 && end.stats.hits > 100 && end.stats.crits > 0)
+    assert.equal(end.phase, 'victory')
+    await screen('victory-' + hero)
+    await enter('#panel [data-action=home]')
+  }
   await enter('#links [data-action=stats]')
-  assert.ok((await page.locator('#panel').textContent()).includes('Victories1'))
+  const save = await settings()
+  assert.equal(save.runs, 1 + (process.env.HEROES || 'keeper,gambler,berserker').split(',').length)
+  assert.equal(save.wins, save.runs - 1)
+  assert.ok(save.collection.arcane.count > 0)
   assert.deepEqual(errors, [])
   console.log('Production browser QA passed')
 } finally {

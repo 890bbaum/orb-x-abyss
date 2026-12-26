@@ -1,28 +1,27 @@
 import type { EnemyId } from '../combat/enemies'
+import { balance } from './balance'
 // Each string is a formation. The director cycles formations, offsetting lanes each time.
 export const waves = [
-  { name: 'First Light', packs: 10, period: 4.15, patterns: ['iii', 'ii', 'iii', 'iiii'] },
-  { name: 'Outer Wall', packs: 10, period: 4.4, patterns: ['iiii', 'iii', 'iiiii'] },
-  { name: 'Blood Wings', packs: 12, period: 4.25, patterns: ['eii', 'iiee', 'iiiei'] },
-  { name: 'Crimson Tide', packs: 12, period: 4.4, patterns: ['eieie', 'iiei', 'eeii', 'ieiii'] },
+  { name: 'First Light', period: 4.15, patterns: ['iii', 'ii', 'iii', 'iiii'] },
+  { name: 'Outer Wall', period: 4.4, patterns: ['iiii', 'iii', 'iiiii'] },
+  { name: 'Blood Wings', period: 4.25, patterns: ['eii', 'iiee', 'iiiei'] },
+  { name: 'Crimson Tide', period: 4.4, patterns: ['eieie', 'iiei', 'eeii', 'ieiii'] },
   {
     name: 'Iron Oath',
-    packs: 11,
     period: 4.45,
     patterns: ['igii', 'ieiie', 'igie', 'ieiei'],
     eliteAt: 4,
   },
-  { name: 'Emberfall', packs: 12, period: 4.55, patterns: ['iiri', 'eige', 'rieii', 'giie'] },
-  { name: 'Bone March', packs: 12, period: 4.25, patterns: ['griei', 'eieei', 'iriri', 'igiei'] },
-  { name: 'Broken Ranks', packs: 13, period: 4.35, patterns: ['greie', 'eigei', 'riiir', 'eggei'] },
+  { name: 'Emberfall', period: 4.55, patterns: ['iiri', 'eige', 'rieii', 'giie'] },
+  { name: 'Bone March', period: 4.25, patterns: ['griei', 'eieei', 'iriri', 'igiei'] },
+  { name: 'Broken Ranks', period: 4.35, patterns: ['greieii', 'eigeiii', 'riiirii', 'eggeiei'] },
   {
     name: 'Last Bastion',
-    packs: 14,
     period: 4.4,
-    patterns: ['egirei', 'rgeigr', 'eeiiei', 'gieirg'],
+    patterns: ['egireiii', 'rgeigrii', 'eeiieiei', 'gieirgii'],
     eliteAt: 6,
   },
-  { name: 'The Abyss King', packs: 1, period: 0, patterns: ['k'] },
+  { name: 'The Abyss King', period: 0, patterns: ['k'] },
 ]
 const letters: Record<string, EnemyId> = {
   i: 'imp',
@@ -55,7 +54,7 @@ export class Director {
       this.intermission = false
     }
     const w = this.data
-    if (this.pack >= w.packs) {
+    if (this.pack >= balance.packs[this.wave - 1]) {
       if (!count && this.wave < waves.length) {
         this.complete = this.wave
         this.next = 2.4
@@ -78,7 +77,8 @@ export class Director {
       )
     }
     this.pack++
-    this.next = w.period
+    this.next =
+      w.period * (this.wave >= 4 ? (this.pack % 3 === 1 ? 0.44 : this.pack % 3 === 2 ? 0.76 : 1.8) : 1)
     if (this.pack === 1) return 'start'
   }
 }

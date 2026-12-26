@@ -1,3 +1,6 @@
+import { direction } from '../combat/patterns'
+import { effects } from '../combat/status'
+import { spec } from '../combat/orbs'
 import { FIELD, clamp } from '../engine/config'
 import type { Run } from '../engine/run'
 import { firstContact, contact, reflect } from '../combat/collision'
@@ -35,6 +38,7 @@ function ray(c: Ctx, x: number, y: number, tx: number, ty: number, col: string, 
 }
 export class Renderer {
   private ctx: Ctx
+  private previewLocks = new Map<number, number>()
   private balls = {} as Record<OrbId, HTMLImageElement>
   private cache = new Map<string, HTMLCanvasElement>()
   private halos = new Map<string, HTMLCanvasElement>()
@@ -122,16 +126,19 @@ export class Renderer {
     const equipped = run.bag.slots.filter((o) => !!o),
       center = Math.floor(equipped.length / 2),
       offset = center - (equipped.length - 1) / 2
-    const main = equipped[center]!.kind
-    const r = orbs[main].radius
-    const angle = p.angle + offset * 0.039
-    const path = { x: p.x + offset * 9, y: FIELD.launch, vx: Math.sin(angle), vy: -Math.cos(angle) }
+    const shot = spec(equipped[center]!, p),
+      r = shot.radius
+    const { x, angle } = direction(p, offset, r)
+    let pierce = shot.pierce
+    const ignored = this.previewLocks
+    ignored.clear()
+    const path = { x, y: FIELD.launch, vx: Math.sin(angle), vy: -Math.cos(angle) }
     const h = contact()
     let remaining = 720
     c.setLineDash([2, 10])
     c.lineCap = 'round'
     for (let i = 0; i < 3 && remaining > 0; i++) {
-      const hit = firstContact(path, path.vx, path.vy, r, remaining, run.enemies, null, h)
+      const hit = firstContact(path, path.vx, path.vy, r, remaining, run.enemies, ignored, h)
       const t = hit ? h.t : remaining,
         tx = path.x + t * path.vx,
         ty = path.y + t * path.vy
@@ -140,7 +147,13 @@ export class Renderer {
       path.x = tx
       path.y = ty
       remaining -= t
-      reflect(path, h)
+      if (h.body && pierce > 0) {
+        ignored.set(h.body.id, 1)
+        pierce--
+      } else {
+        ignored.clear()
+        reflect(path, h)
+      }
       disc(c, tx, ty, 3, '#e1fff6')
     }
     c.setLineDash([])
@@ -178,6 +191,14 @@ export class Renderer {
       opacity,
       Math.sin(e.age * 6) * 0.023,
     )
+    if (e.status.active.length) {
+      let j = 0
+      for (const status of e.status.active) {
+        const col = effects[status.key].color
+        if (status.key === 'freeze' || status.key === 'root') ring(c, x, y, e.radius + 3, col, 2)
+        if (j < 7) disc(c, x - 12 + 5 * j++, y + h * 0.48, 2.4, col)
+      }
+    }
     if (e.wind > 0) this.halo(x, y - 4, 38, '#ff5448', 0.5 + 0.25 * Math.sin(e.age * 27))
     if (!boss && (e.hp < e.maxHP || e.elite)) {
       const w = e.radius * 1.8
@@ -223,7 +244,8 @@ export class Renderer {
     c.clearRect(0, 0, 600, 800)
     c.save()
     const force = this.fx.force
-    if (force > 0.05) c.translate((Math.random() * 2 - 1) * force, (Math.random() * 2 - 1) * force)
+    if (force > 0.05)
+      c.translate((run.rng.visual() * 2 - 1) * force, (run.rng.visual() * 2 - 1) * force)
     for (const x of [18, 582]) {
       for (const y of [210, 547])
         this.halo(x, y, 56 + 5 * Math.sin(t * 9 + y), '#ff8324', 0.45 + 0.08 * Math.sin(t * 16 + x + y))
@@ -233,8 +255,8 @@ export class Renderer {
     c.rect(36, 37, 528, 727)
     c.clip()
     this.aim(run)
-    this.warnings(run)
-    for (const e of run.enemies) this.drawEnemy(e, run)
+    const dense = run.shots.active.length > 75
+    if (!dense) for (const e of run.enemies) this.drawEnemy(e, run)
     if (run.phase === 'collapse' && run.king) {
       const k = run.king
       this.halo(
@@ -261,16 +283,18 @@ export class Renderer {
       const orb = orbs[a.kind],
         r = a.radius
       c.fillStyle = orb.color
-      for (let j = 0; j < 12; j += 2) {
+      for (let j = dense ? 6 : 0; j < 12; j += 2) {
         const i = (a.cursor + 2 * j) % 24
-        c.globalAlpha = 0.07 + j * 0.044
+        c.globalAlpha = (0.07 + j * 0.044) * (dense ? 0.55 : 1)
         const size = r * (0.37 + j * 0.09)
         c.fillRect(a.trail[i] - size / 2, a.trail[i + 1] - size / 2, size, size)
       }
       c.globalAlpha = 1
-      this.halo(a.x, a.y, r * 2.9, orb.color, 0.64)
+      this.halo(a.x, a.y, r * 2.9, orb.color, dense ? 0.3 : 0.64)
       c.drawImage(this.balls[a.kind], a.x - r, a.y - r, r * 2, r * 2)
     }
+    if (dense) for (const e of run.enemies) this.drawEnemy(e, run)
+    this.warnings(run)
     for (const a of run.arrows.active) {
       const col = a.dark ? '#ff2869' : '#ff6633'
       this.halo(a.x, a.y, 28, col, 0.82)
@@ -282,7 +306,7 @@ export class Renderer {
     this.halo(p.x, p.y, 60, '#3bcfff', 0.24)
     const pos = p.y + Math.sin(t * 4) * 1.5 + Math.abs(Math.sin(p.stride)) * 2 + p.cast * 18
     this.sprite(
-      'keeper',
+      p.hero,
       p.x,
       pos,
       61,

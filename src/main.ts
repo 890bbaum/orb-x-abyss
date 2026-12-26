@@ -4,7 +4,10 @@ import { controls, Input } from './engine/input'
 import { Run } from './engine/run'
 import { Save } from './progression/save'
 import type { OrbId } from './combat/orbs'
-import type { Reward } from './progression/level'
+import type { Resolution } from './progression/level'
+import type { Resource } from './progression/cards'
+import { fate, resolve, odds } from './view/fate'
+import type { Hero } from './combat/characters'
 import { preload } from './view/art'
 import { Mixer } from './view/audio'
 import { Effects } from './view/effects'
@@ -25,6 +28,7 @@ type Scene =
   | 'result'
   | 'inventory'
   | 'hero'
+  | 'details'
   | 'settings'
   | 'stats'
   | 'book'
@@ -36,7 +40,16 @@ let scene: Scene = 'home',
   previous: Scene = 'home',
   run: Run | undefined,
   slot = 0,
-  selected: OrbId = 'arcane'
+  selected: OrbId | undefined,
+  hero: Hero = save.data.hero,
+  seed = '',
+  moving = false,
+  compare = -1,
+  remove = false,
+  confirm = false,
+  tool: Resource | undefined,
+  claim = 0,
+  replace = -1
 let last = 0,
   hudAge = 0,
   frames = 0,
@@ -53,7 +66,23 @@ function setScene(next: Scene) {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 function launch(practice = false) {
-  run = new Run(fx, Math.floor(Math.random() * 4294967296), practice)
+  if (run) save.discover(run)
+  moving = false
+  compare = -1
+  remove = false
+  confirm = false
+  replace = -1
+  selected = undefined
+  run = new Run(
+    fx,
+    seed === '' ? Math.floor(Math.random() * 4294967296) : Number(seed) >>> 0,
+    practice,
+    hero,
+  )
+  fx.rng = run.rng.visual
+  save.discover(run)
+  claim = 0
+  tool = undefined
   fx.reset()
   input.state = controls(prefs.automatic)
   el('menu').hidden = true
@@ -68,18 +97,111 @@ function launch(practice = false) {
 function inventory(i: number) {
   if (!run || i >= run.bag.unlocked) return
   if (scene !== 'inventory') {
+    moving = false
+    compare = -1
     previous = scene
     setScene('inventory')
   }
+  if (moving) {
+    run.bag.move(slot, i)
+    moving = false
+  }
+  if (compare === -2 && run.bag.slots[i] && slot !== i) {
+    compare = i
+    redraw()
+    return
+  }
   slot = i
-  selected =
-    run.bag.slots[i]?.kind ??
-    run.bag.available.find((k) => !run!.bag.slots.some((o) => o?.kind === k)) ??
-    run.bag.available[0]
-  ui.orbPanel(selected, run, slot)
+  selected = undefined
+  compare = -1
+  remove = false
+  confirm = false
+  moving = false
+  redraw()
+}
+function redraw() {
+  if (run) ui.inventory(run, slot, moving, compare, remove, selected, confirm)
+}
+function resultOfChoice(id: number, res?: Resolution) {
+  if (!run || !run.choose(id, res)) return false
+  claim = 0
+  replace = -1
+  tool = undefined
+  save.discover(run)
+  ui.refreshBag(run)
+  ui.updateHud(run, prefs.automatic)
+  if (run.phase === 'reward') fate(run, undefined, 0, !run.level.taken.size)
+  else setScene('game')
+  return true
+}
+function decision(key: string, param: string) {
+  if (!run) return
+  const l = run.level,
+    n = Number(param)
+  if (key === 'odds') {
+    odds(run)
+    return
+  }
+  if (key === 'canceltool') {
+    claim = 0
+    replace = -1
+    tool = undefined
+  }
+  if (key === 'flip' && l.reveal(n)) {
+    const c = l.find(n)!
+    mixer.play(
+      c.jackpot
+        ? 'jackpot'
+        : c.rarity === 5
+          ? 'mythic'
+          : c.rarity === 4
+            ? 'legendary'
+            : c.rarity >= 2
+              ? 'rare'
+              : 'flip',
+    )
+    save.discover(run)
+    fate(run, tool, n)
+    return
+  }
+  if (key === 'tool') {
+    const k = param as Resource
+    if (k === 'banish' || k === 'vision') tool = tool === k ? undefined : k
+    else {
+      l.use(k)
+      tool = undefined
+    }
+  }
+  if (key === 'vision' || key === 'ban') {
+    l.use(key === 'ban' ? 'banish' : 'vision', n)
+    tool = undefined
+  }
+  if (key === 'take') {
+    if (resultOfChoice(n)) return
+    if (l.revealed.has(n) && !l.taken.has(n) && l.find(n)?.orb) {
+      claim = n
+      replace = -1
+    }
+  }
+  if (claim && l.find(claim)) {
+    if (key === 'replace') replace = n
+    if (key === 'reconsider') replace = -1
+    if (key === 'addorb' && resultOfChoice(claim, { mode: 'equip', index: run.bag.free })) return
+    if (key === 'merge' && resultOfChoice(claim, { mode: 'upgrade', index: n })) return
+    if (key === 'accept' && resultOfChoice(claim, { mode: 'replace', index: replace, confirm: true }))
+      return
+    if (key === 'salvage' && resultOfChoice(claim, { mode: 'cash' })) return
+    resolve(run, l.find(claim)!, replace)
+    return
+  }
+  fate(run, tool)
 }
 function goBack() {
-  if (scene === 'home' || scene === 'reward' || scene === 'result') return
+  if (scene === 'reward') {
+    decision('canceltool', '')
+    return
+  }
+  if (scene === 'home' || scene === 'result') return
   if (scene === 'game') {
     if (playing()) {
       setScene('pause')
@@ -100,6 +222,8 @@ function goBack() {
   setScene(run ? 'game' : 'home')
 }
 function apply() {
+  document.body.classList.toggle('lowmotion', prefs.reduced)
+  document.body.classList.toggle('fast', prefs.fast)
   save.persist()
   mixer.mix()
   input.state.auto = prefs.automatic
@@ -127,8 +251,13 @@ function action(id: string) {
     return
   }
   const [key, param] = id.split('-')
+  if (scene === 'reward') {
+    decision(key, param)
+    return
+  }
   switch (key) {
     case 'home':
+      if (run) save.discover(run)
       run = undefined
       fx.reset()
       el('menu').hidden = false
@@ -144,10 +273,29 @@ function action(id: string) {
     case 'practice':
       launch(true)
       break
+    case 'select':
+      hero = param as Hero
+      save.data.hero = hero
+      save.persist()
+      ui.character(hero, seed)
+      break
+    case 'details':
+      if (run) {
+        previous = scene
+        setScene('details')
+        ui.details(run)
+      }
+      break
+    case 'pattern':
+      if (run) {
+        run.player.pattern = run.player.pattern === 'spread' ? 'focus' : 'spread'
+        if (scene === 'details') ui.details(run)
+      }
+      break
     case 'hero':
       previous = 'home'
       setScene(key)
-      ui.character('keeper')
+      ui.character(hero, seed)
       break
     case 'stats':
       previous = 'home'
@@ -167,32 +315,60 @@ function action(id: string) {
     case 'book':
       previous = 'home'
       setScene(key)
-      ui.orbPanel('arcane')
+      ui.book(save)
       break
     case 'slot':
       inventory(Number(param))
       break
     case 'inspect':
+      ui.book(save, param as OrbId)
+      break
+    case 'move':
+      moving = true
+      compare = -1
+      selected = undefined
+      redraw()
+      break
+    case 'compare':
+      compare = -2
+      selected = undefined
+      redraw()
+      break
+    case 'remove':
+      remove = true
+      redraw()
+      break
+    case 'discard':
+      run?.bag.discard(slot, true)
+      inventory(slot)
+      break
+    case 'sample':
       selected = param as OrbId
-      ui.orbPanel(selected, run, slot)
+      confirm = false
+      compare = -1
+      redraw()
+      break
+    case 'cancel':
+      moving = false
+      compare = -1
+      inventory(slot)
       break
     case 'equip':
-      if (run?.bag.equip(selected, slot)) {
-        ui.refreshBag(run)
-        ui.orbPanel(selected, run, slot)
+      if (run?.bag.slots[slot]) {
+        confirm = true
+        redraw()
+        break
+      }
+    case 'install':
+      if (run && selected) {
+        run.bag.sample(selected, slot, confirm)
+        inventory(slot)
       }
       break
     case 'restart':
     case 'leave':
       setScene(key)
       ui.confirm(key)
-      break
-    case 'reward':
-      if (scene === 'reward' && run?.choose(param as Reward)) {
-        ui.refreshBag(run)
-        ui.updateHud(run, prefs.automatic)
-        setScene('game')
-      }
       break
     case 'mute':
       prefs.muted = !prefs.muted
@@ -233,7 +409,10 @@ function frame(now: number) {
     }
     if (run.phase === 'reward') {
       setScene('reward')
-      ui.rewards(run)
+      tool = undefined
+      claim = 0
+      save.discover(run)
+      fate(run, undefined, 0, true)
     } else if (run.phase === 'victory' || run.phase === 'defeat') {
       save.record(run)
       setScene('result')
@@ -243,6 +422,8 @@ function frame(now: number) {
   requestAnimationFrame(frame)
 }
 async function boot() {
+  document.body.classList.toggle('lowmotion', prefs.reduced)
+  document.body.classList.toggle('fast', prefs.fast)
   ui.home()
   ui.hud()
   ui.utilities(prefs.muted)
@@ -252,8 +433,17 @@ async function boot() {
   document.addEventListener('pointerdown', () => mixer.unlock())
   document.addEventListener('keydown', (e) => {
     mixer.unlock()
-    if (scene === 'reward' && run && !e.repeat && /^[123]$/.test(e.key))
-      action('reward-' + run.level.choices[Number(e.key) - 1])
+    if (
+      scene === 'reward' &&
+      run &&
+      !e.repeat &&
+      !claim &&
+      /^[1-6]$/.test(e.key) &&
+      el('panel').classList.contains('fortune')
+    ) {
+      const c = run.level.hand[Number(e.key) - 1]
+      if (c && !run.level.revealed.has(c.id)) action('flip-' + c.id)
+    }
   })
   document.addEventListener('pointerover', (e) => {
     if ((e.target as Element).closest('button:not(:disabled)') && e.pointerType === 'mouse')
@@ -268,6 +458,11 @@ async function boot() {
   })
   document.addEventListener('input', (e) => {
     const target = e.target as HTMLInputElement
+    if (target.id === 'seed') {
+      seed = target.value.replace(/[^0-9]/g, '').slice(0, 10)
+      target.value = seed
+      return
+    }
     const name = target.dataset.setting
     if (!name) return
     const value = target.type === 'checkbox' ? target.checked : Number(target.value)
@@ -296,6 +491,14 @@ if (location.search.includes('telemetry=1'))
       const r = run
       return {
         scene,
+        seed: r?.seed,
+        hero: r?.player.hero,
+        slots: r?.bag.unlocked,
+        hand: r?.level.hand.map((c) =>
+          r.level.revealed.has(c.id)
+            ? { id: c.id, type: c.type, rarity: c.rarity, key: c.key }
+            : { id: c.id },
+        ),
         phase: r?.phase,
         t: r?.time,
         level: r?.level.level,
@@ -316,6 +519,7 @@ if (location.search.includes('telemetry=1'))
           wind,
         })),
         attack: r?.throne.attack,
+        markers: r?.throne.targets.slice(),
       }
     },
   })

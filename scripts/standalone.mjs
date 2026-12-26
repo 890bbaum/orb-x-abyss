@@ -16,7 +16,7 @@ html = html.replace(
   () => '<script type="text/plain" id="font-licenses">' + credits + '</script></head>',
 )
 writeFileSync(
-  'dist/ORB-x-ABYSS-0.1.html',
+  'dist/ORB-x-ABYSS-0.2.html',
   html.replace(
     '</body>',
     () => '<script type="module">' + code.replace(/<\/script/gi, '<\\/script') + '</script></body>',
