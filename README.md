@@ -1,28 +1,31 @@
-# ORB x ABYSS — v0.1
+# ORB × ABYSS • Eclipse Court
 
-An original, zero-dependency browser-based roguelite arcade prototype, inspired by the projectile ricochet and build-crafting genre.
+**0.1.1 • Combat foundation** · [Play on GitHub Pages](https://890bbaum.github.io/orb-x-abyss/)
 
-## Play
+Bank luminous orbs through advancing ranks in a ruined courtyard. The Warden arrives on wave five. Kill it to win, then cash out or descend into another, harder set of waves.
 
-Open `index.html` in a modern browser. No installation, build, network access or external assets required.
+## Play locally
 
-- **WASD / Arrow keys:** Move your mage.
-- **Touch:** Drag to move.
-- **Auto-fire:** Your orbs automatically seek the nearest enemy.
-- **Level up:** Collect cyan soul crystals and select one of three upgrades.
-- **Boss:** Every fifth wave spawns an Abyss Warden.
-- **Pause:** Use the button in the upper-right or Escape.
-- **Sound:** Toggle with the lower-right button.
-- **Best score:** Stored locally using `localStorage`.
+Download the repository ZIP and extract the entire folder. Open index.html in a modern browser. All graphics and effects are included. For a local server run `python3 -m http.server 8080` and open http://localhost:8080/. Progress is local to that browser and origin.
 
-## Systems in v0.1
+| Action | Desktop | Touch |
+|---|---|---|
+| Move | WASD or arrows | Drag in the lower half |
+| Focus fire | Hold primary mouse button | Hold in the upper arena |
+| Auto-fire | Release aim | Release aim |
+| Rift Pulse | Space or button | Tap Rift Pulse |
+| Upgrade | 1, 2, 3 or click | Tap a card |
+| Pause | P, Esc or button | Pause button |
 
-Canvas renderer, responsive arena, ricocheting projectiles, piercing, chaining, freezing, upgrades, enemy waves, a boss, XP, health, hit feedback, particles, procedural UI sounds, game over/restart and mobile drag controls.
+Use Pulse just after the Warden fires. It clears red bolts, hardens active shots and launches a fan. Leave marked lanes before they erupt. Crystals home automatically. A new run resets skills. Settings, wins and best score persist when storage is available.
 
-## Hosting
+## Develop and deploy
 
-As a static website, GitHub Pages can serve `index.html` directly from a repository's root. Publishing a private repository through GitHub Pages may still make the website publicly accessible. Do not enable Pages without the owner's approval.
+Node 20+ recommended. No runtime packages, npm install or server build are needed.
 
-## Future
+- Edit the ES modules under src/. Run `node build.mjs` to regenerate game.js before testing or committing. Keep internal imports on single lines and top-level names unique for this small bundler.
+- `node build.mjs offline.html` additionally creates a portable single HTML file with embedded assets.
+- `node --test tests/*.test.mjs`, `node tests/balance.mjs` and `node tests/performance.mjs` run the simulation checks. Serve tests/layout.html over HTTP for viewport checks.
+- GitHub Pages uses main, root directory. Push the tested sources, generated bundle, assets, HTML and CSS together. Check the Pages build and verify the version, start and pause on the live page. No tokens or user data belong in the repository.
 
-v0.2: fuller elemental orb identities, richer enemy movement and wave milestones; v0.3: fusion/evolution; v0.4: characters; v0.5: persistent settlement.
+[Game design and roadmap](docs/DESIGN.md) · [Test report and known issues](docs/QA.md) · [History](CHANGELOG.md)

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Eclipse Court · Layout checks</title>
+<style>body{background:#151525;color:#eee;font:14px system-ui}iframe{border:1px solid #999;display:block;margin:12px auto}button{padding:10px}</style>
+<button onclick="size(390,844)">Portrait</button>
+<button onclick="size(844,390)">Landscape</button>
+<button onclick="size(320,568)">Compact</button>
+<button onclick="size(1024,700)">Desktop</button>
+<output></output>
+<iframe title="Test viewport" src="../index.html" width="390" height="844"></iframe>
+<script>
+const frame=document.querySelector('iframe')
+function size(w,h){frame.width=w;frame.height=h}
+let last=0,count=0
+function measure(t){
+  if(t-last>1000){
+    const doc=frame.contentDocument
+    const clipped=Array.from(doc.querySelectorAll('button,canvas,h1')).filter(el=>{
+      const r=el.getBoundingClientRect()
+      return r.width>0&&(r.left<-.5||r.top<-.5||r.right>+frame.width+.5||r.bottom>+frame.height+.5)
+    })
+    document.querySelector('output').value=frame.width+' × '+frame.height+' · '+Math.round(count*1000/(t-last))+' rAF/s · clipped elements '+clipped.length
+    count=0;last=t
+  }
+  count++;requestAnimationFrame(measure)
+}
+requestAnimationFrame(measure)
+</script></html>
